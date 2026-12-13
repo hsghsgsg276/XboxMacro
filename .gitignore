@@ -32,3 +32,4 @@ desktop.ini
 __pycache__/
 *.pyc
 docs/diag/
+config/flash_count.txt
