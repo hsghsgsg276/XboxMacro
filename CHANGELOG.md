@@ -2,6 +2,7 @@
 
 ## 1.3.3
 
+- **新增「打包便携版」**：`scripts\make-package.ps1` + 根目录 `打包便携版.bat`。一条命令产出 zip，会自动跳过 `tools\git`、`.git`、`build`、`docs\diag`、`flash_count.txt` 和本机 CMakeCache，保留完整离线工具链（cmake / ninja / gcc / pico-sdk），对方解压到纯英文路径即可编译烧录
 - **修日志里刷屏的红色报错**：盘符扫描原来对不存在的盘（如软驱位 `B:`）调用 `Join-Path` / `Test-Path`，
   PS 5.1 会抛 `DriveNotFoundException` / `ParameterArgumentValidationErrorNullNotAllowed`，每 600ms 刷一屏。
   现在改成先用 `[System.IO.Directory]::Exists` 静默判断，盘符不存在直接跳过，全程零错误输出
