@@ -463,6 +463,17 @@ $script:flashTries   = 0
 function Start-Build([bool]$thenFlash) {
     if ($script:buildProc -and -not $script:buildProc.HasExited) { Log '编译正在进行，请稍候'; return }
     if (-not (Test-Path $buildBat)) { Log "找不到 build.bat：$buildBat"; return }
+    # 路径必须是纯英文：cmake 遇中文会崩（0xE06D7363），或把乱码路径写进缓存，改回英文也一直报错
+    $nonAscii = $false
+    foreach ($ch in $script:rootDir.ToCharArray()) {
+        if ([int]$ch -gt 127) { $nonAscii = $true; break }
+    }
+    if ($nonAscii) {
+        Log '路径含中文/全角字符，CMake 无法处理。请把整个 XboxMacro 文件夹移到纯英文路径（例如 D:\XboxMacro）再编译'
+        $lblActTip.Text = '路径含中文，请改到纯英文路径'
+        $lblActTip.ForeColor = $C_ERR
+        return
+    }
 
     $script:pendingFlash = $thenFlash
     $script:flashDone = $false
@@ -498,6 +509,16 @@ $script:buildT.Add_Tick({
         $script:errLineCount = $errAll.Count
         $txtLog.SelectionStart = $txtLog.TextLength
         $txtLog.ScrollToCaret()
+    }
+    # 兜底：编译超过 10 分钟仍未退出，说明 ninja/cmake 卡住了，强制结束并提示
+    if ($script:buildStart -and ((Get-Date) - $script:buildStart).TotalMinutes -gt 10) {
+        & cmd.exe /c "taskkill /T /F /PID $($script:buildProc.Id)" 2>$null | Out-Null
+        $script:buildProc = $null
+        $script:buildT.Stop()
+        Log '编译超过 10 分钟没有结束，已强制终止（多半是旧构建缓存让 ninja 卡住）。再点一次「编译固件」会自动重建缓存'
+        $lblActTip.Text = '编译超时，已终止；再点一次即可'
+        $lblActTip.ForeColor = $C_ERR
+        return
     }
     if ($script:buildProc.HasExited) {
         $script:buildT.Stop()

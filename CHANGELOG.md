@@ -1,5 +1,14 @@
 # 更新记录
 
+## 1.3.4
+
+- **中文路径直接拦死**：新增 `scripts\check_path.ps1`，`build.bat` 和界面在编译前先检查项目路径，
+  含中文/全角字符立刻提示「把整个文件夹移到纯英文路径（如 D:\XboxMacro）」，不再让 cmake 崩或写出乱码缓存
+- **乱码缓存自动识别**：`check_cache.ps1` 加强——缓存目录和当前目录不一致、或缓存里出现非 ASCII 字符
+  （说明它是在中文目录下生成的），一律删掉整个 `firmware\build` 重新配置；此前只在目录名不同时才清理，
+  从中文目录搬回来会一直报 `CMakeCache.txt directory ... is different`
+- **编译超时兜底**：界面里编译超过 10 分钟仍未退出，自动 `taskkill` 整棵进程树并提示再点一次，
+  不再出现「一直卡在编译中」
 ## 1.3.3
 
 - **换目录/换电脑自动重建构建缓存**：新增 `scripts\check_cache.ps1`，`build.bat` 在配置前先比对 `CMakeCache.txt` 里记录的构建目录与当前实际目录，不一致就清掉 `CMakeCache.txt` / `CMakeFiles` / `build.ninja` 重新配置。此前把整个文件夹（含 `firmware\build`）拷到别的电脑会链接失败，报错信息是找不到 `crt0.o` / `crti.o`。

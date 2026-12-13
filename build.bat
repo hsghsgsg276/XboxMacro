@@ -9,6 +9,9 @@ if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
 set "PATH=%ROOT%\tools\cmake\bin;%ROOT%\tools\ninja;%ROOT%\tools\gcc\bin;%PATH%"
 set "PICO_SDK_PATH=%ROOT%\tools\pico-sdk"
 
+rem 路径必须是纯英文：cmake 遇中文会崩，或把乱码路径写进缓存，改回英文也一直报错
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\scripts\check_path.ps1" -Root "%ROOT%"
+if errorlevel 1 exit /b 1
 if not exist "%ROOT%\tools\gcc\bin\arm-none-eabi-gcc.exe" (
     echo [X] 缺少绿色工具链
     echo     先运行：powershell -ExecutionPolicy Bypass -File "%ROOT%\scripts\setup-toolchain.ps1"
