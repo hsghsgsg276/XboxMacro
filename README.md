@@ -1,0 +1,167 @@
+# Xbox 宏盒子（Xbox Macro Box）
+
+一块 **RP2350 USB-A 迷你开发板** 做成的硬件级手柄宏盒子：真实 Xbox 手柄插在板子上，板子插电脑。
+按一下指定按键，板子就在你真实按键之外"叠加"按出若干技能键，各自按自己的冷却循环释放。
+电脑侧只看到一只 **原装 Xbox 360 有线手柄**，不装任何软件、不注入进程、不模拟键盘。
+
+```
+  真手柄  ┌──────────────────────────┐   USB-C    ┌─────────┐
+ ┌──────┐ │  RP2350 宏盒子            │            │  电脑    │
+ │ XBOX │─┤ USB-A(PIO-USB host)      ├────────────┤ 游戏识别 │
+ │ 国产  │ │  · 读真手柄原始报告        │  枚举成     │ 为原装   │
+ └──────┘ │  · 叠上宏按键              │  Xbox360   │ 360 手柄 │
+          │  · 归一化后转发            │  有线手柄   └─────────┘
+          └──────────────────────────┘
+```
+
+## 特性
+
+- **硬件级**：宏在板子上生成，电脑端零软件、零驱动、零脚本
+- **伪装成原装设备**：VID `045E` / PID `028E`（Xbox 360 有线手柄），xusb22 原生驱动
+- **双核架构**：core1 跑 PIO-USB 主机读手柄，core0 跑 USB 设备 + 宏引擎，互不阻塞
+- **技能数量任意**：界面里想加几个加几个（1~20 个），每个技能独立冷却 + 独立抖动
+- **数码键 + 模拟扳机**：A/B/X/Y/LB/RB/LS/RS/十字键/START/BACK，以及 LT/RT（满量程 255）
+- **两种触发方式**：`toggle`（按一下开，再按一下停）/ `hold`（按住才放）
+- **兼容两类手柄**：正版 Xbox 有线手柄（GIP 协议）、国产 2.4G dongle（标准 XInput）
+- **单只生效 + 热切换**：同时插两只也只有最近插上的那只有效，拔掉自动回退，不会双份放技能
+- **界面里一键编译并烧录**：自动等你按住 BOOT 插线，检测到磁盘就拷贝固件并重启
+
+## 硬件
+
+| 项目 | 说明 |
+| --- | --- |
+| 开发板 | SeenGreat / 通用 **RP2350 USB MINI**（Type-C + USB-A 双口，¥30 左右） |
+| 手柄口 | 板子的 **USB-A 母口**，走 PIO-USB：D+ = GPIO12，D- = GPIO13，5V 取 VSYS |
+| 电脑口 | 板子的 **Type-C**，RP2350A 原生 USB |
+| 指示灯 | 板载 WS2812 在 GPIO16 |
+| BOOT | 板载 BOOT 键，按住再插 USB 进入 BOOTSEL（出现 `RP2350` 磁盘） |
+
+线材要求：Type-C 线必须能传数据（只充电的线不行）。手柄插 USB-A 时板子由电脑供电，不需要额外电源。
+
+## 快速开始
+
+### 1. 装工具链（只需要一次，约 1.4 GB，全是绿色解压版）
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup-toolchain.ps1
+```
+
+国内网络自动走 `ghfast.top` 镜像。工具全部落在 `tools\`，不写注册表、不改 PATH。
+
+### 2. 编译
+
+双击 **`build.bat`**，或者命令行：
+
+```bat
+build.bat
+```
+
+产物：`firmware\build\xbox_macro.uf2`
+
+### 3. 烧录
+
+- 图形化：双击 **`XboxMacro.bat`** → 「编译并烧录」→ 按住板子 BOOT 插 USB → 脚本自己找到盘、拷贝、重启
+- 命令行：`flash.bat`（同样会自动等 BOOT 盘，最多 60 秒）
+
+### 4. 接手柄
+
+板子 Type-C 插电脑，手柄插板子 USB-A。Windows 设备管理器会出现
+`XBOX 360 手柄`（`USB\VID_045E&PID_028E`，驱动 xusb22），XInput 槽 0 可用。
+双击 **`checkpad.bat`** 可以实时看按键与扳机数值。
+
+## 设置界面
+
+双击 **`XboxMacro.bat`**：
+
+- 顶部状态灯：手柄在线 / 未连接，实时显示按下哪些键、LT/RT 数值
+- 触发设置：触发键、`toggle`/`hold`、单次按下时长、技能间隔
+- 技能表：**`+ 添加技能`** 随便加，`✕` 删掉，每行 = 名称 / 按键 / 冷却 / 抖动
+- 底部：`保存配置`、`编译固件`、`编译并烧录`、`打开项目目录`，下方是编译日志
+
+`保存配置` 只写 `config\skills.txt`；要让改动生效必须编译并烧录（宏表是编译期生成的常量数组，运行期零开销）。
+
+## 配置文件
+
+`config\skills.txt`（界面会读写这个文件，也可以手改）：
+
+```
+TRIGGER = DPAD_LEFT
+MODE    = toggle
+GAP_MS  = 40
+HOLD_MS = 60
+
+SKILL 技能1 Y  8000  120
+SKILL 技能2 B  12000 150
+SKILL 技能3 X  6000  80
+```
+
+- `TRIGGER`：触发键，可选 `A B X Y LB RB LT RT DPAD_UP DPAD_DOWN DPAD_LEFT DPAD_RIGHT LS RS START BACK`
+- `MODE`：`toggle` 或 `hold`
+- `GAP_MS`：两个技能之间的最小间隔
+- `HOLD_MS`：每个技能按下保持多久（蓄力类技能调大，200~400ms）
+- `SKILL 名称 按键 冷却毫秒 抖动±毫秒`：**行数不限**，每行一个技能，冷却从"这个技能真正按下那一刻"开始算
+- `LS`/`RS` 是摇杆按下（L3/R3），不是扳机；扳机写 `LT`/`RT`
+
+宏按键与真实按键是"或"关系：你按着 A 的时候宏也按 A，电脑只会看到 A 按着，不会打架。
+
+## 目录结构
+
+```
+XboxMacro/
+├─ XboxMacro.bat          启动设置界面（入口）
+├─ build.bat              一键编译
+├─ flash.bat              烧录（自动等 BOOTSEL，flash.bat diag 烧诊断固件）
+├─ checkpad.bat           手柄按键实时检测
+├─ VERSION / CHANGELOG.md / LICENSE / README.md / .gitignore
+├─ config/
+│  └─ skills.txt          技能配置（界面读写）
+├─ firmware/              正式固件
+│  ├─ CMakeLists.txt
+│  └─ src/
+│     ├─ main.c           双核调度 + 多手柄管理 + 转发
+│     ├─ macro.c/.h       宏引擎（冷却、抖动、扳机）
+│     ├─ macro_config.h   由 skills.txt 自动生成，勿手改
+│     ├─ usb_descriptors.c  Xbox 360 有线手柄描述符
+│     └─ tusb_config.h    TinyUSB 配置
+├─ firmware_diag/         诊断固件（CDC 串口打印枚举/GIP 解析过程）
+├─ scripts/
+│  ├─ gui.ps1             设置界面
+│  ├─ gen_config.py       skills.txt → macro_config.h
+│  ├─ bin2uf2.py          bin → uf2
+│  ├─ setup-toolchain.ps1 下载绿色工具链
+│  ├─ checkpad.ps1        手柄检测
+│  ├─ capture.ps1 / read_diag.ps1  诊断固件串口抓日志
+├─ docs/                  说明、参考稿、抓包日志
+└─ tools/                 绿色工具链（git 忽略，1.4 GB）
+```
+
+## 常见问题
+
+**电脑看到的是不是可疑设备？**
+设备树、VID/PID、接口类、驱动与正版 360 有线手柄一致。仍有只有抓 USB 描述符才看得出的差别：
+本机 1 个接口 / 49 字节（正版 4 接口约 153 字节）、IN 端点 `bInterval=1`（正版 4）、
+"变了才发"（正版 4ms 周期心跳）、序列号固定。这些差异**不会**被游戏或反作弊读到按键内容以外的东西，
+但如果要更贴近，可以按 `docs/` 里的记录继续对齐描述符和心跳。
+
+**手柄插上没反应？**
+先 `checkpad.bat` 看有没有 XInput 设备；有设备没按键 → 检查是不是插在板子的 USB-A 口、手柄是否被板子供电（灯亮）；
+换了国产 dongle 请等 3 秒再按键。板子本身枚举异常时烧 `flash.bat diag` 诊断固件，用 `scripts\capture.ps1` 抓日志。
+
+**改了技能不生效？**
+只点了「保存配置」。宏表是编译期常量，需要「编译并烧录」。
+
+**编译报 `0xE06D7363`？**
+项目路径里有中文或空格。请放在纯英文路径下（如 `C:\XboxMacro`）。
+
+**能接 Xbox 官方 2.4G 无线适配器吗？**
+不行。微软的无线 GIP 是私有加密协议，适配器需要专有驱动握手；可行替代是 8BitDo Wireless USB Adapter 2
+之类把 Xbox 蓝牙手柄转成 XInput 有线输出再插板子，或用国产 2.4G dongle（已验证可直接用）。
+
+## 免责声明
+
+仅供个人单机游戏、无障碍辅助与学习嵌入式 USB 使用。请遵守所玩游戏的用户协议与平台规则，
+不要用于竞技游戏作弊。使用风险自负。
+
+## 许可
+
+MIT，见 [LICENSE](LICENSE)。

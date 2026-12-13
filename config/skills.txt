@@ -1,0 +1,18 @@
+# ---------------------------------------------------------
+# Xbox 宏盒子 · 技能配置（界面读写，也可手改）
+# TRIGGER  触发键：A B X Y LB RB LT RT DPAD_* LS RS START BACK
+# MODE     toggle（按一下开/再按停）| hold（按住才放）
+# GAP_MS   两个技能之间最小间隔
+# HOLD_MS  每个技能按下保持时间
+# SKILL    名称  按键  冷却毫秒  抖动±毫秒   ← 行数不限
+# ---------------------------------------------------------
+TRIGGER = DPAD_LEFT
+MODE    = toggle
+GAP_MS  = 40
+HOLD_MS = 60
+
+SKILL 技能1 Y 6000 120
+SKILL 技能2 RB 11000 150
+SKILL 技能3 LT 14000 80
+SKILL 技能4 RT 14000 200
+SKILL 技能5 A 70000 180

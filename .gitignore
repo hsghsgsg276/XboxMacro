@@ -1,0 +1,33 @@
+# 工具链与构建产物（体积很大，不进仓库）
+tools/
+
+# 编译输出
+firmware/build/
+firmware_diag/build/
+*.uf2
+*.bin
+*.elf
+*.hex
+*.map
+*.dis
+*.o
+*.d
+
+# 生成物（由 scripts/gen_config.py 产出）
+firmware/src/macro_config.h
+
+# 运行/调试日志
+docs/*.txt
+docs/logs/
+!docs/使用说明.txt
+*.log
+*.err
+
+# 系统与编辑器
+Thumbs.db
+desktop.ini
+.DS_Store
+.vs/
+.vscode/
+__pycache__/
+*.pyc
