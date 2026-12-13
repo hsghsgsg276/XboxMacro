@@ -19,6 +19,8 @@ echo [1/4] 生成配置头 firmware\src\macro_config.h ...
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\scripts\gen_config.ps1"
 if errorlevel 1 exit /b 1
 
+rem 缓存里记录的是绝对路径，换电脑/换目录后必须先清掉，否则链接会报找不到 crt0.o
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\scripts\check_cache.ps1" -Root "%ROOT%"
 if not exist "%ROOT%\firmware\build\CMakeCache.txt" (
     echo [2/4] CMake 配置 ...
     cmake -S "%ROOT%\firmware" -B "%ROOT%\firmware\build" -G Ninja ^

@@ -202,6 +202,11 @@ git push
 先 `checkpad.bat` 看有没有 XInput 设备；有设备没按键 → 检查是不是插在板子的 USB-A 口、手柄是否被板子供电（灯亮）；
 换了国产 dongle 请等 3 秒再按键。板子本身枚举异常时烧 `flash.bat diag` 诊断固件，用 `scripts\capture.ps1` 抓日志。
 
+**整个文件夹搬到别的电脑 / 换个盘，编译就报找不到 crt0.o？**
+`firmware\build\CMakeCache.txt` 里存的是绝对路径（本机 `C:/Users/...`）。`build.bat` 现在会先跑
+`scripts\check_cache.ps1` 比对缓存记录的目录和当前目录，不一致就自动清掉 CMakeCache / CMakeFiles /
+build.ninja 重新配置，不需要手工删 build 目录。脚本本身（bat / ps1）全部用 `%~dp0` / `$PSScriptRoot`，没有任何写死路径。
+
 **改了技能不生效？**
 只点了「保存配置」。宏表是编译期常量，需要「编译并烧录」。
 
