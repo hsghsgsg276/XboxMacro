@@ -4,6 +4,7 @@ rem  Xbox 宏盒子 —— 一键编译
 rem  产物：firmware\build\xbox_macro.uf2
 rem ============================================================
 setlocal
+set PYTHONIOENCODING=gbk
 set "ROOT=%~dp0"
 if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
 set "PATH=%ROOT%\tools\cmake\bin;%ROOT%\tools\ninja;%ROOT%\tools\gcc\bin;%PATH%"

@@ -23,11 +23,20 @@ public class XIPad {
 
 $rootDir = $Root
 if (-not $rootDir) { $rootDir = Split-Path -Parent $PSScriptRoot }
-if ($rootDir.EndsWith('\')) { $rootDir = $rootDir.TrimEnd('\') }
+# 容错：批处理传参时结尾的 \" 会变成一个字面引号，这里统一清掉
+$rootDir = $rootDir.Trim()
+$rootDir = $rootDir.Replace('"', '').Replace("'", '')
+$rootDir = $rootDir.TrimEnd('\')
+try { $rootDir = [System.IO.Path]::GetFullPath($rootDir) } catch { }
+if (-not $rootDir -or -not (Test-Path (Join-Path $rootDir 'build.bat'))) {
+    $alt = Split-Path -Parent $PSScriptRoot
+    if (Test-Path (Join-Path $alt 'build.bat')) { $rootDir = $alt }
+}
 $cfgPath  = Join-Path $rootDir 'config\skills.txt'
 $buildBat = Join-Path $rootDir 'build.bat'
 $uf2Path  = Join-Path $rootDir 'firmware\build\xbox_macro.uf2'
 $logPath  = Join-Path $env:TEMP 'xboxmacro_build.log'
+$errPath  = Join-Path $env:TEMP 'xboxmacro_build.err.log'
 
 $version = '1.2.0'
 $vFile = Join-Path $rootDir 'VERSION'
@@ -426,8 +435,16 @@ $btnSave.Add_Click({
         if (-not $nm) { $nm = '技能' }
         [void]$sb.AppendLine("SKILL $nm $($r.Btn.SelectedItem) $([int]$r.Cd.Value) $([int]$r.Jit.Value)")
     }
-    [System.IO.File]::WriteAllText($script:cfgPath, $sb.ToString(), (New-Object System.Text.UTF8Encoding($false)))
-    Log "配置已保存：config\skills.txt（$($script:rows.Count) 个技能）"
+    try {
+        [System.IO.File]::WriteAllText($script:cfgPath, $sb.ToString(), (New-Object System.Text.UTF8Encoding($false)))
+        Log "配置已保存：config\skills.txt（$($script:rows.Count) 个技能）"
+        $lblActTip.Text = '配置已保存，点「编译并烧录」生效'
+        $lblActTip.ForeColor = $C_OK
+    } catch {
+        Log "保存失败：$($_.Exception.Message)"
+        $lblActTip.Text = '保存失败，看下面日志'
+        $lblActTip.ForeColor = $C_ERR
+    }
 }.GetNewClosure())
 
 # ---------------- 编译 ----------------
@@ -446,8 +463,10 @@ function Start-Build([bool]$thenFlash) {
     if (Test-Path $logPath) { Remove-Item $logPath -Force -ErrorAction SilentlyContinue }
 
     Log '开始编译（首次约 1~2 分钟）...'
-    $arg = "`"$buildBat`" > `"$logPath`" 2>&1"
-    $script:buildProc = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', $arg -WindowStyle Hidden -PassThru
+    $script:errLineCount = 0
+    if (Test-Path $errPath) { Remove-Item $errPath -Force -ErrorAction SilentlyContinue }
+    # 用原生重定向，避免 cmd 引号被二次解析（曾经导致找不到 build.bat）
+    $script:buildProc = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', "`"$buildBat`"" -WindowStyle Hidden -PassThru -RedirectStandardOutput $logPath -RedirectStandardError $errPath
     $script:buildT.Start()
 }
 
@@ -456,24 +475,31 @@ $script:buildT.Interval = 250
 $script:buildT.Add_Tick({
     if (-not $script:buildProc) { $script:buildT.Stop(); return }
 
-    if (Test-Path $logPath) {
-        $all = @(Get-Content $logPath -ErrorAction SilentlyContinue)
-        if ($all.Count -gt $script:logLineCount) {
-            $new = $all[$script:logLineCount..($all.Count - 1)]
-            foreach ($l in $new) { if ($l.Trim()) { $txtLog.AppendText("  $l`r`n") | Out-Null } }
-            $script:logLineCount = $all.Count
-            $txtLog.SelectionStart = $txtLog.TextLength
-            $txtLog.ScrollToCaret()
-        }
+    $all = @(Get-Content $logPath -Encoding Default -ErrorAction SilentlyContinue)
+    if ($all.Count -gt $script:logLineCount) {
+        $lines = $all[$script:logLineCount..($all.Count - 1)]
+        foreach ($l in $lines) { if ($l.Trim()) { $txtLog.AppendText("  $l`r`n") | Out-Null } }
+        $script:logLineCount = $all.Count
+        $txtLog.SelectionStart = $txtLog.TextLength
+        $txtLog.ScrollToCaret()
     }
-
+    $errAll = @(Get-Content $errPath -Encoding Default -ErrorAction SilentlyContinue)
+    if ($errAll.Count -gt $script:errLineCount) {
+        $elines = $errAll[$script:errLineCount..($errAll.Count - 1)]
+        foreach ($l in $elines) { if ($l.Trim()) { $txtLog.AppendText("  ! $l`r`n") | Out-Null } }
+        $script:errLineCount = $errAll.Count
+        $txtLog.SelectionStart = $txtLog.TextLength
+        $txtLog.ScrollToCaret()
+    }
     if ($script:buildProc.HasExited) {
         $script:buildT.Stop()
         $code = $script:buildProc.ExitCode
         $script:buildProc = $null
-        if ($code -eq 0) {
+        if ($code -eq 0 -and (Test-Path $uf2Path)) {
             Log '编译成功：firmware\build\xbox_macro.uf2'
             if ($script:pendingFlash) { Begin-Flash } else { Log '点「编译并烧录」可以把固件写进板子' }
+        } elseif ($code -eq 0) {
+            Log '编译返回成功但没有生成 UF2，检查 build.bat'
         } else {
             Log "编译失败（返回码 $code），看上面日志里的错误行"
         }
@@ -599,5 +625,13 @@ $form.Add_Shown({
     $timerPad.Start()
 })
 $form.Add_FormClosing({ $timerPad.Stop(); $script:buildT.Stop(); $script:bootT.Stop() })
+
+Log "项目目录：$script:rootDir"
+Log "配置：$script:cfgPath"
+if (-not (Test-Path $script:cfgPath)) { Log '提示：还没有 config\skills.txt，点保存配置会新建' }
+
+Log "项目目录：$script:rootDir"
+Log "配置：$script:cfgPath"
+if (-not (Test-Path $script:cfgPath)) { Log '提示：还没有 config\skills.txt，点「保存配置」会新建' }
 
 [void]$form.ShowDialog()
