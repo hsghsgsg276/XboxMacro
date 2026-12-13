@@ -1,5 +1,11 @@
 # 更新记录
 
+## 1.3.3
+
+- **修日志里刷屏的红色报错**：盘符扫描原来对不存在的盘（如软驱位 `B:`）调用 `Join-Path` / `Test-Path`，
+  PS 5.1 会抛 `DriveNotFoundException` / `ParameterArgumentValidationErrorNullNotAllowed`，每 600ms 刷一屏。
+  现在改成先用 `[System.IO.Directory]::Exists` 静默判断，盘符不存在直接跳过，全程零错误输出
+- 扫描顺序改为 `D:`~`Z:` 再补 `A:`/`B:`，常见 U 盘盘符优先，扫到就返回
 ## 1.3.2
 
 - **界面细节**：「触发设置」标题与下面「触发键 / 触发方式」行拉开间距，不再压到控件边框

@@ -5,11 +5,21 @@
 
 # 判断某个盘符是不是 RP2350 的 BOOTSEL 盘
 # 依据：根目录有 INFO_UF2.TXT，且内容里带 RP2350 / RP2 字样
+# 注意：盘符不存在时 Join-Path / Test-Path 会抛 DriveNotFoundException，
+#       所以先用 [System.IO.Directory]::Exists 静默判断，绝不往外抛错误
 function Test-Rp2350Drive([string]$Drive) {
     if (-not $Drive) { return $false }
     $root = $Drive.TrimEnd('\') + '\'
-    $info = Join-Path $root 'INFO_UF2.TXT'
-    if (-not (Test-Path -LiteralPath $info)) { return $false }
+
+    $ok = $false
+    try { $ok = [System.IO.Directory]::Exists($root) } catch { $ok = $false }
+    if (-not $ok) { return $false }
+
+    $info = $root + 'INFO_UF2.TXT'
+    try {
+        if (-not [System.IO.File]::Exists($info)) { return $false }
+    } catch { return $false }
+
     try {
         $txt = [System.IO.File]::ReadAllText($info)
     } catch {
@@ -21,11 +31,13 @@ function Test-Rp2350Drive([string]$Drive) {
 }
 
 # 找 BOOTSEL 盘，返回 "E:" 这样的盘符，找不到返回 $null
-# 不写死盘符：A~Z 全扫一遍，跳过 C: 系统盘
+# 不写死盘符：D~Z 全扫一遍，最后补 A、B（虚拟盘/软驱位）
 function Get-Rp2350Drive {
     $found = @()
     foreach ($ch in [char[]]'DEFGHIJKLMNOPQRSTUVWXYZAB') {
-        if (Test-Rp2350Drive "$($ch):") { $found += "$($ch):" }
+        try {
+            if (Test-Rp2350Drive "$($ch):") { $found += "$($ch):" }
+        } catch { }
     }
     if ($found.Count -eq 0) { return $null }
     if ($found.Count -eq 1) { return $found[0] }
