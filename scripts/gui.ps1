@@ -465,7 +465,6 @@ function Start-Build([bool]$thenFlash) {
     if (-not (Test-Path $buildBat)) { Log "找不到 build.bat：$buildBat"; return }
 
     $script:pendingFlash = $thenFlash
-    "SB thenFlash=$thenFlash" | Out-File "$env:TEMP\dbg.txt" -Append -Encoding utf8
     $script:flashDone = $false
     $script:logLineCount = 0
     $script:buildStart = Get-Date
@@ -517,7 +516,6 @@ $script:buildT.Add_Tick({
 
         if ($okBuild -and (Test-Path $uf2Path)) {
             Log '编译成功：firmware\build\xbox_macro.uf2'
-            "TICK pending=$($script:pendingFlash)" | Out-File "$env:TEMP\dbg.txt" -Append -Encoding utf8
             if ($script:pendingFlash) { Begin-Flash } else { Log '点「编译并烧录」可以把固件写进板子' }
         } elseif ($okBuild) {
             Log '编译返回成功但没有生成 UF2，检查 build.bat'
