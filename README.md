@@ -112,7 +112,8 @@ XboxMacro/
 ├─ build.bat              一键编译
 ├─ flash.bat              烧录（自动等 BOOTSEL，flash.bat diag 烧诊断固件）
 ├─ checkpad.bat           手柄按键实时检测
-├─ VERSION / CHANGELOG.md / LICENSE / README.md / .gitignore
+├─ Git命令行.bat          打开带便携 git 的终端
+├─ VERSION / CHANGELOG.md / LICENSE / README.md / .gitignore / .gitattributes
 ├─ config/
 │  └─ skills.txt          技能配置（界面读写）
 ├─ firmware/              正式固件
@@ -135,6 +136,30 @@ XboxMacro/
 └─ tools/                 绿色工具链（git 忽略，1.4 GB）
 ```
 
+## 上传到 Git 分享
+
+`tools\` 里有 1.4 GB 的工具链和便携版 Git，已经在 `.gitignore` 里排除，仓库只有源码（几十 KB）。
+
+本机已经初始化好仓库并做了首个提交，只差一个远端地址：
+
+1. 在 GitHub/Gitee 新建空仓库（不要勾选 README）
+2. 双击 **`Git命令行.bat`**（自动把便携 git 加进 PATH，工作目录就是项目根）
+3. 依次执行：
+
+```bat
+git remote add origin https://github.com/你的用户名/xbox-macro-box.git
+git push -u origin main
+```
+
+之后每次改完：
+
+```bat
+git add -A
+git commit -m "改了哪些技能"
+git push
+```
+
+别人克隆后不需要仓库里的工具，跑一次 `scripts\setup-toolchain.ps1` 就能把工具链补齐。
 ## 常见问题
 
 **电脑看到的是不是可疑设备？**

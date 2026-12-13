@@ -1,4 +1,4 @@
-﻿========================================
+========================================
 Xbox 宏盒子 —— 使用说明
 ========================================
 
@@ -24,27 +24,27 @@ Xbox 宏盒子 —— 使用说明
   每个技能按住 60ms，两个技能之间至少间隔 40ms（防吞键）
 
 【改技能按键 / 冷却时间】
-  双击 4_settings.bat → 界面里改：
+  双击 XboxMacro.bat → 界面里改：
     · 触发键、触发方式（toggle 按一下开关 / hold 按住才放）
     · 按下时长、技能间隔
     · 5 个技能各自的 名称 / 按键 / 冷却毫秒 / 抖动±毫秒
-  改完点"保存并编译固件"（会调用 1_build.bat，约 1~2 分钟）
+  改完点"保存并编译固件"（会自动编译并等你按住 BOOT 插线烧录）
   编译成功后：
     按住板子 BOOT 键 → 插 USB → 松开（板子变成 U 盘）
-    双击 3_flash.bat（自动找盘并拷固件，板子自动重启）
+    双击 XboxMacro.bat →「编译并烧录」（或命令行 flash.bat）
 
 【测试与排障】
-  2_check_pad.bat  电脑侧实时看按键（确认电脑能看到手柄、能看到按键）
-  5_diag_flash.bat 烧诊断固件：板子变成串口设备，用来看主机侧枚举/报告日志
-  6_restore_macro.bat 从诊断固件回到正式宏固件
+  checkpad.bat     电脑侧实时看按键（确认电脑能看到手柄、能看到按键）
+  flash.bat diag   烧诊断固件：板子变成串口设备，用来看主机侧枚举/报告日志
+  flash.bat        烧回正式固件
 
 【文件说明】
-  1_build.bat        改完配置后一键编译（生成 firmware\build\xbox_macro.uf2）
-  2_check_pad.bat    手柄按键实时显示
-  3_flash.bat        把正式固件烧进板子（需先进入 BOOT 模式）
-  4_settings.bat     技能设置界面
-  5_diag_flash.bat   烧诊断固件（排障用）
-  6_restore_macro.bat 烧回正式固件
+  build.bat          改完配置后一键编译（生成 firmware\build\xbox_macro.uf2）
+  checkpad.bat       手柄按键实时显示
+  flash.bat          把正式固件烧进板子（会自动等 BOOT 盘）
+  XboxMacro.bat      技能设置界面（技能数量可增减）
+  flash.bat diag     烧诊断固件（排障用）
+  flash.bat          烧回正式固件
   config\skills.txt  技能配置（设置界面读写的文件，也可手改）
   firmware\          正式固件源码 + 编译产物
   firmware_diag\     诊断固件源码
