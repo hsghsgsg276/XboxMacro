@@ -38,6 +38,22 @@
 
 线材要求：Type-C 线必须能传数据（只充电的线不行）。手柄插 USB-A 时板子由电脑供电，不需要额外电源。
 
+## 环境要求（换电脑照这个看）
+
+| 项目 | 要求 | 说明 |
+| --- | --- | --- |
+| 系统 | Windows 10 / 11（64 位） | 只用系统自带的 PowerShell 5.1 |
+| Python | **不需要** | 配置生成、UF2 打包已经全部用 PowerShell 重写 |
+| 路径 | 纯英文、无空格最佳 | 中文路径会让 cmake 报 `0xE06D7363` |
+| 磁盘 | 约 1.5 GB | `tools\` 工具链占大头 |
+
+**换电脑 / 换目录怎么用**：整个 `XboxMacro` 文件夹拷过去就行（含 `tools\`），脚本里所有路径都是从自身位置推的，
+没有任何写死的盘符、用户名或绝对路径。只有三种情况需要额外处理：
+
+1. 拷贝时**漏了 `tools\`** → 跑一次 `scripts\setup-toolchain.ps1` 重新拉工具链；
+2. 从 Git 克隆的仓库（`tools\` 被 `.gitignore` 排除）→ 同样跑一次 `setup-toolchain.ps1`；
+3. 目标机是 ARM 版 Windows / 32 位系统 → 工具链是 x64 的，跑不了。
+
 ## 快速开始
 
 ### 1. 装工具链（只需要一次，约 1.4 GB，全是绿色解压版）
@@ -129,12 +145,14 @@ XboxMacro/
 ├─ firmware_diag/         诊断固件（CDC 串口打印枚举/GIP 解析过程）
 ├─ scripts/
 │  ├─ gui.ps1             设置界面
-│  ├─ gen_config.py       skills.txt → macro_config.h
-│  ├─ bin2uf2.py          bin → uf2
+│  ├─ gen_config.ps1      skills.txt → macro_config.h
+│  ├─ bin2uf2.ps1         bin → uf2（不需要 picotool）
+│  ├─ common.ps1          公共函数（盘符探测、写盘重试）
+│  ├─ find-bootsel.ps1    找 BOOTSEL 盘，flash.bat 用
 │  ├─ setup-toolchain.ps1 下载绿色工具链
 │  ├─ checkpad.ps1        手柄检测
-│  ├─ capture.ps1 / read_diag.ps1  诊断固件串口抓日志
-├─ docs/                  说明、参考稿、抓包日志
+│  ├─ capture.ps1         诊断固件串口抓日志
+├─ docs/                  说明、界面截图、参考稿、docs/diag/ 抓包日志
 └─ tools/                 绿色工具链（git 忽略，1.4 GB）
 ```
 
@@ -169,6 +187,16 @@ git push
 本机 1 个接口 / 49 字节（正版 4 接口约 153 字节）、IN 端点 `bInterval=1`（正版 4）、
 "变了才发"（正版 4ms 周期心跳）、序列号固定。这些差异**不会**被游戏或反作弊读到按键内容以外的东西，
 但如果要更贴近，可以按 `docs/` 里的记录继续对齐描述符和心跳。
+
+**板子的盘符不是 E: 怎么办？**
+不用管。所有脚本都不写死盘符：从 `D:` 到 `Z:` 逐个检查根目录的 `INFO_UF2.TXT`，
+再用文件内容里的 `Model: Raspberry Pi RP2350` / 卷标 `RP2350` 确认是这块板子（避免认错成别的 U 盘）。
+同时插了多块板子时优先选卷标为 `RP2350` 的那块。这块逻辑统一在 `scripts/common.ps1`，
+界面、`flash.bat`、`find-bootsel.ps1` 都用同一份，不会各写一套。
+
+**为什么这个文件夹拷到别的电脑也能用？**
+脚本全部用 `%~dp0` / `$PSScriptRoot` 定位自己所在的目录，工具链在 `tools\` 里且自带 `cmake/ninja/gcc`，
+不需要装 Python、不需要改环境变量、不写注册表。唯一的外部依赖是 Windows 自带的 PowerShell 5.1。
 
 **手柄插上没反应？**
 先 `checkpad.bat` 看有没有 XInput 设备；有设备没按键 → 检查是不是插在板子的 USB-A 口、手柄是否被板子供电（灯亮）；

@@ -38,7 +38,10 @@ $uf2Path  = Join-Path $rootDir 'firmware\build\xbox_macro.uf2'
 $logPath  = Join-Path $env:TEMP 'xboxmacro_build.log'
 $errPath  = Join-Path $env:TEMP 'xboxmacro_build.err.log'
 
-$version = '1.2.0'
+$version = '1.3.0'
+
+# 公共函数：盘符探测、写盘重试（scripts\common.ps1）
+. (Join-Path $PSScriptRoot 'common.ps1')
 $vFile = Join-Path $rootDir 'VERSION'
 if (Test-Path $vFile) { $version = (Get-Content $vFile -TotalCount 1).Trim() }
 $script:rootDir = $rootDir
@@ -145,7 +148,7 @@ Load-Config
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "Xbox 宏盒子 · v$version"
 $form.AutoScaleMode = 'None'
-$form.ClientSize = New-Object System.Drawing.Size((S 900), (S 720))
+$form.ClientSize = New-Object System.Drawing.Size((S 900), (S 880))
 $form.StartPosition = 'Manual'
 $form.BackColor = $C_BG
 $form.ForeColor = $C_FG
@@ -304,7 +307,7 @@ $numGap = New-Num $secTrig (S 376) (S 66) (S 84) 0 1000 5 $script:cfgGap
 New-Label $secTrig '蓄力类技能建议 200~400ms' (S 478) (S 70) (S 380) $C_MUTED | Out-Null
 
 # ---- 技能表 ----
-$secSkill = New-Section '技能表' (S 192) (S 380)
+$secSkill = New-Section '技能表' (S 192) (S 352)
 
 New-Label $secSkill '#'          (S 16)  (S 38) (S 24)  $C_MUTED | Out-Null
 New-Label $secSkill '名称'       (S 44)  (S 38) (S 130) $C_MUTED | Out-Null
@@ -316,15 +319,15 @@ New-Label $secSkill '按各自冷却独立循环' (S 596) (S 38) (S 240) $C_MUTE
 
 $flow = New-Object System.Windows.Forms.FlowLayoutPanel
 $flow.Location = New-Object System.Drawing.Point((S 12), (S 60))
-$flow.Size = New-Object System.Drawing.Size((S 842), (S 250))
+$flow.Size = New-Object System.Drawing.Size((S 842), (S 216))
 $flow.FlowDirection = 'TopDown'
 $flow.WrapContents = $false
 $flow.AutoScroll = $true
 $flow.BackColor = $C_PANEL
 $secSkill.Controls.Add($flow)
 
-$btnAdd = New-Button $secSkill '+ 添加技能' (S 14) (S 322) (S 112) (S 30) $C_PANEL2 $C_FG
-$lblCount = New-Label $secSkill '' (S 136) (S 328) (S 240) $C_MUTED
+$btnAdd = New-Button $secSkill '+ 添加技能' (S 14) (S 288) (S 112) (S 30) $C_PANEL2 $C_FG
+$lblCount = New-Label $secSkill '' (S 136) (S 294) (S 240) $C_MUTED
 
 $script:rows = New-Object System.Collections.ArrayList
 
@@ -385,17 +388,18 @@ $btnAdd.Add_Click({
 }.GetNewClosure())
 
 # ---- 操作条 ----
-$secAct = New-Section '编译与烧录' (S 576) (S 78)
-$btnSave  = New-Button $secAct '保存配置'     (S 12)  (S 40) (S 106) (S 30) $C_PANEL2 $C_FG
-$btnBuild = New-Button $secAct '编译固件'     (S 126) (S 40) (S 106) (S 30) $C_PANEL2 $C_FG
-$btnFlash = New-Button $secAct '编译并烧录'   (S 240) (S 40) (S 132) (S 30) $C_ACCENT ([System.Drawing.Color]::White)
-$btnOpen  = New-Button $secAct '打开项目目录' (S 380) (S 40) (S 120) (S 30) $C_PANEL2 $C_FG
-$lblActTip = New-Label $secAct '自动等你按住 BOOT 插上 USB 后烧录' (S 512) (S 47) (S 330) $C_MUTED
+$secAct = New-Section '编译与烧录' (S 552) (S 82)
+$btnSave  = New-Button $secAct '保存配置'     (S 12)  (S 38) (S 106) (S 30) $C_PANEL2 $C_FG
+$btnBuild = New-Button $secAct '编译固件'     (S 126) (S 38) (S 106) (S 30) $C_PANEL2 $C_FG
+$btnFlash = New-Button $secAct '编译并烧录'   (S 240) (S 38) (S 132) (S 30) $C_ACCENT ([System.Drawing.Color]::White)
+$btnOpen  = New-Button $secAct '打开项目目录' (S 380) (S 38) (S 132) (S 30) $C_PANEL2 $C_FG
+$btnClear = New-Button $secAct '清空日志' (S 524) (S 38) (S 90) (S 30) $C_PANEL2 $C_MUTED
+$lblActTip = New-Label $secAct '按住 BOOT 插 USB 自动烧录' (S 626) (S 45) (S 236) $C_MUTED
 
 # ---- 日志 ----
 $txtLog = New-Object System.Windows.Forms.TextBox
-$txtLog.Location = New-Object System.Drawing.Point((S 16), (S 664))
-$txtLog.Size = New-Object System.Drawing.Size((S 868), (S 44))
+$txtLog.Location = New-Object System.Drawing.Point((S 16), (S 644))
+$txtLog.Size = New-Object System.Drawing.Size((S 868), (S 222))
 $txtLog.Multiline = $true
 $txtLog.ReadOnly = $true
 $txtLog.ScrollBars = 'Vertical'
@@ -403,6 +407,7 @@ $txtLog.BackColor = C 16 17 21
 $txtLog.ForeColor = C 165 173 186
 $txtLog.BorderStyle = 'FixedSingle'
 $txtLog.Font = $fontMono
+$txtLog.WordWrap = $true
 $txtLog.Text = '就绪。'
 $form.Controls.Add($txtLog)
 
@@ -414,7 +419,8 @@ function Log([string]$msg) {
 }
 
 # ---------------- 保存配置 ----------------
-$btnSave.Add_Click({
+$btnSave.Add_Click({ "$(Get-Date -Format HH:mm:ss.fff) click=保存" | Out-File "$env:TEMP\dbg2.txt" -Append -Encoding utf8
+
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.AppendLine('# ---------------------------------------------------------')
     [void]$sb.AppendLine('# Xbox 宏盒子 · 技能配置（界面读写，也可手改）')
@@ -452,14 +458,17 @@ $script:buildProc    = $null
 $script:pendingFlash = $false
 $script:logLineCount = 0
 $script:flashDone    = $false
+$script:flashTries   = 0
 
 function Start-Build([bool]$thenFlash) {
     if ($script:buildProc -and -not $script:buildProc.HasExited) { Log '编译正在进行，请稍候'; return }
     if (-not (Test-Path $buildBat)) { Log "找不到 build.bat：$buildBat"; return }
 
     $script:pendingFlash = $thenFlash
+    "SB thenFlash=$thenFlash" | Out-File "$env:TEMP\dbg.txt" -Append -Encoding utf8
     $script:flashDone = $false
     $script:logLineCount = 0
+    $script:buildStart = Get-Date
     if (Test-Path $logPath) { Remove-Item $logPath -Force -ErrorAction SilentlyContinue }
 
     Log '开始编译（首次约 1~2 分钟）...'
@@ -493,50 +502,61 @@ $script:buildT.Add_Tick({
     }
     if ($script:buildProc.HasExited) {
         $script:buildT.Stop()
-        $code = $script:buildProc.ExitCode
+        try { $script:buildProc.WaitForExit() } catch { }
+        $code = $null
+        try { $code = $script:buildProc.ExitCode } catch { }
         $script:buildProc = $null
-        if ($code -eq 0 -and (Test-Path $uf2Path)) {
+
+        # 退出码偶尔取不到，用「UF2 是不是刚生成」兜底判断
+        $fresh = $false
+        if (Test-Path $uf2Path) {
+            $t = (Get-Item $uf2Path).LastWriteTime
+            $fresh = ($t -ge $script:buildStart.AddSeconds(-2))
+        }
+        $okBuild = ($code -eq 0) -or (($null -eq $code) -and $fresh)
+
+        if ($okBuild -and (Test-Path $uf2Path)) {
             Log '编译成功：firmware\build\xbox_macro.uf2'
+            "TICK pending=$($script:pendingFlash)" | Out-File "$env:TEMP\dbg.txt" -Append -Encoding utf8
             if ($script:pendingFlash) { Begin-Flash } else { Log '点「编译并烧录」可以把固件写进板子' }
-        } elseif ($code -eq 0) {
+        } elseif ($okBuild) {
             Log '编译返回成功但没有生成 UF2，检查 build.bat'
         } else {
-            Log "编译失败（返回码 $code），看上面日志里的错误行"
+            if ($null -eq $code) { Log '编译失败（进程没有返回退出码），看上面日志里的错误行' } else { Log "编译失败（返回码 $code），看上面日志里的错误行" }
         }
     }
 })
 
 # ---------------- 烧录 ----------------
 $script:bootElapsed = 0
+$script:flashTries = 0
 $script:bootT = New-Object System.Windows.Forms.Timer
 $script:bootT.Interval = 600
 
-function Get-Rp2350Drive {
-    foreach ($ch in 'DEFGHIJKLMNOPQRSTUVWXYZ'.ToCharArray()) {
-        if (Test-Path "$($ch):\INFO_UF2.TXT") { return "$($ch):" }
-    }
-    return $null
-}
+# 盘符探测/写盘统一走 scripts\common.ps1 里的 Get-Rp2350Drive / Copy-FirmwareToDrive
 
 function Copy-Firmware([string]$drive) {
     try {
-        Copy-Item -LiteralPath $uf2Path -Destination "$drive\" -Force
-        Log "已写入 $drive\ ，板子会自动重启"
+        Copy-FirmwareToDrive $uf2Path $drive | Out-Null
+        $kb = [math]::Round((Get-Item $uf2Path).Length / 1KB)
+        Log "已写入 $drive\ （$kb KB），板子会自动重启并运行新固件"
         $lblActTip.Text = '烧录完成，板子重启中…'
         $lblActTip.ForeColor = $C_OK
         $script:flashDone = $true
+        $script:flashTries = 0
+        return $true
     } catch {
         Log "写入失败：$($_.Exception.Message)"
+        $lblActTip.Text = '写入失败，拔插一次再试'
         $lblActTip.ForeColor = $C_ERR
     }
-}
-
-function Begin-Flash {
+    return $false
+}function Begin-Flash {
     if (-not (Test-Path $uf2Path)) { Log '找不到 UF2，请先编译'; return }
     $d = Get-Rp2350Drive
     if ($d) { Copy-Firmware $d; $script:bootT.Start(); return }
     $script:bootElapsed = 0
-    $lblActTip.Text = '等待 BOOTSEL：按住 BOOT → 插 USB → 松开'
+    $lblActTip.Text = '等待 BOOTSEL 盘…'
     $lblActTip.ForeColor = $C_WARN
     Log '请按住板子 BOOT 键，再把 USB 插上（60 秒内检测到会自动烧录）'
     $script:bootT.Start()
@@ -558,9 +578,14 @@ $script:bootT.Add_Tick({
 
     if ($d) {
         $script:bootT.Stop()
-        Log "检测到 BOOTSEL 盘 $d"
+        $script:flashTries = [int]$script:flashTries + 1
+        if ($script:flashTries -gt 6) {
+            Log '多次写入失败：请拔掉 USB，按住 BOOT 重新插上，再点一次「编译并烧录」'
+            return
+        }
+        if ($script:flashTries -eq 1) { Log "检测到 BOOTSEL 盘 $d，开始写入..." }
         Copy-Firmware $d
-        $script:bootT.Start()
+        if (-not $script:flashDone) { $script:bootT.Start() }
         return
     }
 
@@ -572,9 +597,10 @@ $script:bootT.Add_Tick({
     }
 })
 
-$btnBuild.Add_Click({ Start-Build $false }.GetNewClosure())
-$btnFlash.Add_Click({ Start-Build $true }.GetNewClosure())
+$btnBuild.Add_Click({ "$(Get-Date -Format HH:mm:ss.fff) click=编译固件 sender=$($this.Text)" | Out-File "$env:TEMP\dbg2.txt" -Append -Encoding utf8; Start-Build $false }.GetNewClosure())
+$btnFlash.Add_Click({ "$(Get-Date -Format HH:mm:ss.fff) click=编译并烧录 sender=$($this.Text)" | Out-File "$env:TEMP\dbg2.txt" -Append -Encoding utf8; Start-Build $true }.GetNewClosure())
 $btnOpen.Add_Click({ Start-Process explorer.exe $script:rootDir }.GetNewClosure())
+$btnClear.Add_Click({ $txtLog.Text = ''; Log '日志已清空' }.GetNewClosure())
 
 # ---------------- 手柄状态 ----------------
 $script:st = New-Object XIPad+ST
@@ -625,10 +651,6 @@ $form.Add_Shown({
     $timerPad.Start()
 })
 $form.Add_FormClosing({ $timerPad.Stop(); $script:buildT.Stop(); $script:bootT.Stop() })
-
-Log "项目目录：$script:rootDir"
-Log "配置：$script:cfgPath"
-if (-not (Test-Path $script:cfgPath)) { Log '提示：还没有 config\skills.txt，点保存配置会新建' }
 
 Log "项目目录：$script:rootDir"
 Log "配置：$script:cfgPath"
