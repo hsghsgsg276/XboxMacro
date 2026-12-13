@@ -281,8 +281,8 @@ $cbTrig = New-Combo $secTrig (S 74) (S 34) (S 132) $BUTTONS
 $cbTrig.SelectedItem = $script:cfgTrigger
 if (-not $cbTrig.SelectedItem) { $cbTrig.SelectedIndex = 0 }
 
-New-Label $secTrig '触发方式' (S 224) (S 38) (S 66) $C_MUTED | Out-Null
-$cbMode = New-Combo $secTrig (S 292) (S 34) (S 244) @('toggle · 按一下开 / 再按停','hold · 按住才放')
+New-Label $secTrig '触发方式' (S 218) (S 38) (S 80) $C_MUTED | Out-Null
+$cbMode = New-Combo $secTrig (S 300) (S 34) (S 238) @('toggle · 按一下开 / 再按停','hold · 按住才放')
 $cbMode.SelectedIndex = 0
 if ($script:cfgMode -eq 'hold') { $cbMode.SelectedIndex = 1 }
 
