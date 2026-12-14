@@ -49,6 +49,13 @@ $script:cfgPath = $cfgPath
 $script:W = 900
 
 $BUTTONS = @('A','B','X','Y','LB','RB','LT','RT','DPAD_UP','DPAD_DOWN','DPAD_LEFT','DPAD_RIGHT','LS','RS','START','BACK')
+# XInput 按钮位 → 名字（用于日志里报"检测到按键"，方便认 M1/M2 这类扩展键）
+$script:BTNNAME = [ordered]@{
+    0x0001 = 'DPAD_UP'; 0x0002 = 'DPAD_DOWN'; 0x0004 = 'DPAD_LEFT'; 0x0008 = 'DPAD_RIGHT'
+    0x0010 = 'START';   0x0020 = 'BACK';      0x0040 = 'LS';        0x0080 = 'RS'
+    0x0100 = 'LB';      0x0200 = 'RB';        0x1000 = 'A';         0x2000 = 'B'
+    0x4000 = 'X';       0x8000 = 'Y';         0x0400 = 'GUIDE'
+}
 
 # ---------------- DPI 缩放 ----------------
 Add-Type -Language CSharp -TypeDefinition @'
@@ -656,6 +663,7 @@ $btnClear.Add_Click({ $txtLog.Text = ''; Log '日志已清空' }.GetNewClosure()
 $script:st = New-Object XIPad+ST
 $script:padMiss = 0      # 连续失败次数，避免烧录重启瞬间闪一下"未连接"
 $script:verifyUntil = $null   # 烧录后等电脑重新认出手柄的截止时间
+$script:lastBtn = 0         # 上一次的按键位，用于"检测到按键"日志
 $timerPad = New-Object System.Windows.Forms.Timer
 $timerPad.Interval = 150
 $timerPad.Add_Tick({
@@ -698,8 +706,21 @@ $timerPad.Add_Tick({
         if ($b -band 0x2000) { $tips += 'B' }
         if ($b -band 0x4000) { $tips += 'X' }
         if ($b -band 0x8000) { $tips += 'Y' }
-        $info = "LT $($script:st.g.lt)  RT $($script:st.g.rt)"
+        $info = ('BTN 0x{0:X4}   LT {1}  RT {2}' -f $b, $script:st.g.lt, $script:st.g.rt)
         if ($tips.Count -gt 0) { $info = ($tips -join ' ') + '   ' + $info }
+        # 按键有变化时在日志里报一行，专门用来认扩展键（M1/M2 到底映射成了哪个键）
+        if ($b -ne $script:lastBtn) {
+            $added = $b -band (-bnot $script:lastBtn)
+            if ($added -ne 0) {
+                $names = @()
+                foreach ($k in $script:BTNNAME.Keys) {
+                    if ($added -band [int]$k) { $names += $script:BTNNAME[$k] }
+                }
+                if ($names.Count -eq 0) { $names = @('未知位') }
+                Log ('检测到按键 ' + ($names -join ' + ') + ('（0x{0:X4}）' -f $added))
+            }
+            $script:lastBtn = $b
+        }
         $lblPadInfo.Text = $info
         $lblPadInfo.ForeColor = $C_MUTED
     } else {
