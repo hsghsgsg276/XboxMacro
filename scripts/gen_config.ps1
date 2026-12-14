@@ -30,6 +30,7 @@ $mode    = 'toggle'
 $gap     = 40
 $hold    = 60
 $skills  = New-Object System.Collections.ArrayList
+$mute    = New-Object System.Collections.ArrayList
 
 if (Test-Path -LiteralPath $Config) {
     $raw = Get-Content -LiteralPath $Config -Encoding UTF8
@@ -51,6 +52,14 @@ if (Test-Path -LiteralPath $Config) {
         $m = [regex]::Match($line, '^HOLD_MS\s*=\s*(\d+)', 'IgnoreCase')
         if ($m.Success) { $hold = [int]$m.Groups[1].Value; continue }
 
+        $m = [regex]::Match($line, '^MUTE\s*=\s*(.+)$', 'IgnoreCase')
+        if ($m.Success) {
+            foreach ($tok in ($m.Groups[1].Value -split '[,\s]+')) {
+                $tok = $tok.Trim().ToUpper()
+                if ($tok -and $BIT.ContainsKey($tok)) { [void]$mute.Add($tok) }
+            }
+            continue
+        }
         $m = [regex]::Match($line, '^SKILL\s+(\S+)\s+(\S+)\s+(\d+)\s+(\d+)', 'IgnoreCase')
         if ($m.Success) {
             [void]$skills.Add(@{
@@ -98,6 +107,9 @@ $L = New-Object System.Collections.ArrayList
 [void]$L.Add(('#define MACRO_MODE_HOLD   {0}' -f $(if ($mode -eq 'hold') { 1 } else { 0 })))
 [void]$L.Add(('#define MACRO_GAP_MS      {0}u' -f [math]::Max(0, $gap)))
 [void]$L.Add(('#define MACRO_HOLD_MS     {0}u' -f [math]::Max(10, $hold)))
+$muteMask = 0
+foreach ($k in $mute) { $muteMask = $muteMask -bor $BIT[$k] }
+[void]$L.Add(('#define MACRO_MUTE_MASK   0x{0:X4}u  /* 独占键：只给宏用，不发给电脑 */' -f $muteMask))
 [void]$L.Add(('#define MACRO_SKILL_COUNT {0}' -f $skills.Count))
 [void]$L.Add('')
 [void]$L.Add('static const struct { uint16_t btn; uint8_t ana; uint8_t ana_val; uint32_t cd_ms; uint32_t jit_ms; }')

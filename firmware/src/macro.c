@@ -80,7 +80,11 @@ void macro_process(uint16_t pad_buttons, uint8_t pad_lt, uint8_t pad_rt,
 #endif
     last_trigger = trig;
 
-    out->buttons = pad_buttons;
+    /* 独占键（MUTE）：这类键只给宏引擎当触发/技能用，不从手柄输出里发给电脑 */
+#ifndef MACRO_MUTE_MASK
+#define MACRO_MUTE_MASK 0u
+#endif
+    out->buttons = (uint16_t)(pad_buttons & (uint16_t)(~MACRO_MUTE_MASK));
     out->lt      = pad_lt;
     out->rt      = pad_rt;
 

@@ -442,6 +442,14 @@ $btnSave.Add_Click({
     [void]$sb.AppendLine("MODE    = $m")
     [void]$sb.AppendLine("GAP_MS  = $([int]$numGap.Value)")
     [void]$sb.AppendLine("HOLD_MS = $([int]$numHold.Value)")
+    # 独占键（MUTE）以配置文件为准，界面不改它，但保存时必须原样带回去
+    if (Test-Path -LiteralPath $script:cfgPath) {
+        try {
+            foreach ($ln in (Get-Content -LiteralPath $script:cfgPath -Encoding UTF8)) {
+                if ($ln -match '^\s*MUTE\s*=') { [void]$sb.AppendLine($ln.Trim()) }
+            }
+        } catch { }
+    }
     [void]$sb.AppendLine('')
     foreach ($r in $script:rows) {
         $nm = $r.Name.Text.Trim()
