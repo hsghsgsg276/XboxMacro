@@ -4,7 +4,6 @@
 # MODE     toggle（按一下开/再按停）| hold（按住才放）
 # GAP_MS   两个技能之间最小间隔
 # HOLD_MS  每个技能按下保持时间
-# MUTE     独占键（可选）：MUTE = RB,RS 这类键只给宏用，不发给电脑
 # SKILL    名称  按键  冷却毫秒  抖动±毫秒   ← 行数不限
 # ---------------------------------------------------------
 TRIGGER = DPAD_LEFT
@@ -12,9 +11,9 @@ MODE    = toggle
 GAP_MS  = 40
 HOLD_MS = 60
 
-SKILL 技能1 Y 7000 120
-SKILL 技能2 RB 11000 150
-SKILL 技能3 LT 13500 80
-SKILL 技能4 RT 14000 200
-SKILL 技能5 A 70000 180
-SKILL 吃药 LB 1000 100
+SKILL 技能1 LB 2000 120
+SKILL 技能2 RB 500 150
+SKILL 技能3 LT 500 80
+SKILL 技能4 RT 500 200
+SKILL 技能5 Y 500 180
+SKILL 吃药 DPAD_UP 100 100
