@@ -40,16 +40,16 @@ if (Test-Path -LiteralPath $Config) {
         if (-not $line -or $line.StartsWith('#')) { continue }
         $line = [regex]::Replace($line, '\s+#.*$', '')
 
-        $m = [regex]::Match($line, '^TRIGGER\s*=\s*(\S+)', 'IgnoreCase')
+        $m = [regex]::Match($line, '^TRIGGER\s*=\s*(\S+)\s*$', 'IgnoreCase')
         if ($m.Success) { $trigger = $m.Groups[1].Value.ToUpper(); continue }
 
-        $m = [regex]::Match($line, '^MODE\s*=\s*(\S+)', 'IgnoreCase')
+        $m = [regex]::Match($line, '^MODE\s*=\s*(\S+)\s*$', 'IgnoreCase')
         if ($m.Success) { $mode = $m.Groups[1].Value.ToLower(); continue }
 
-        $m = [regex]::Match($line, '^GAP_MS\s*=\s*(\d+)', 'IgnoreCase')
+        $m = [regex]::Match($line, '^GAP_MS\s*=\s*(\d+)\s*$', 'IgnoreCase')
         if ($m.Success) { $gap = [int]$m.Groups[1].Value; continue }
 
-        $m = [regex]::Match($line, '^HOLD_MS\s*=\s*(\d+)', 'IgnoreCase')
+        $m = [regex]::Match($line, '^HOLD_MS\s*=\s*(\d+)\s*$', 'IgnoreCase')
         if ($m.Success) { $hold = [int]$m.Groups[1].Value; continue }
 
         $m = [regex]::Match($line, '^MUTE\s*=\s*(.+)$', 'IgnoreCase')
@@ -60,17 +60,38 @@ if (Test-Path -LiteralPath $Config) {
             }
             continue
         }
-        $m = [regex]::Match($line, '^SKILL\s+(\S+)\s+(\S+)\s+(\d+)\s+(\d+)', 'IgnoreCase')
+        $m = [regex]::Match($line, '^SKILL\s+(\S+)\s+(\S+)\s+(\d+)\s+(\d+)\s*$', 'IgnoreCase')
         if ($m.Success) {
             [void]$skills.Add(@{
                 Name = $m.Groups[1].Value
                 Key  = $m.Groups[2].Value.ToUpper()
-                Cd   = [int]$m.Groups[3].Value
-                Jit  = [int]$m.Groups[4].Value
+                Cd   = [int64]$m.Groups[3].Value
+                Jit  = [int64]$m.Groups[4].Value
             })
             continue
         }
+        # 配置行写错时明确报错，避免静默忽略导致"改了技能不生效"
+        if ($line -match '^(TRIGGER|MODE|GAP_MS|HOLD_MS|MUTE|SKILL)\b') {
+            Write-Error "配置项格式错误，请检查：$line"
+            exit 1
+        }
     }
+}
+
+# 校验数值上限，防止生成非法 C 代码或整型溢出
+if ($gap -gt 60000 -or $hold -gt 60000) {
+    Write-Error 'GAP_MS / HOLD_MS 不能超过 60000ms'
+    exit 1
+}
+foreach ($s in $skills) {
+    if ($s.Cd -gt 3600000 -or $s.Jit -gt 60000) {
+        Write-Error "技能 $($s.Name) 的冷却或抖动超出范围（冷却 <= 3600000ms，抖动 <= 60000ms）"
+        exit 1
+    }
+}
+if ($skills.Count -gt 255) {
+    Write-Error '技能数量不能超过 255 个'
+    exit 1
 }
 
 if ($skills.Count -eq 0) {
@@ -119,7 +140,7 @@ foreach ($s in $skills) {
     if ($ANA.ContainsKey($s.Key)) { $btnV = 0; $anaV = $ANA[$s.Key] }
     else { $btnV = $BIT[$s.Key]; $anaV = 0 }
     $anaVal = if ($anaV) { $ANA_FULL } else { 0 }
-    [void]$L.Add(('    {{ 0x{0:X4}u, {1}, {2}u, {3}u, {4}u }},  /* {5} = {6} */' -f $btnV, $anaV, $anaVal, $s.Cd, $s.Jit, $s.Name, $s.Key))
+    [void]$L.Add(('    {{ 0x{0:X4}u, {1}, {2}u, {3}u, {4}u }},  /* {5} = {6} */' -f $btnV, $anaV, $anaVal, [uint32]$s.Cd, [uint32]$s.Jit, $s.Name, $s.Key))
 }
 [void]$L.Add('};')
 [void]$L.Add('')

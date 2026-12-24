@@ -27,8 +27,8 @@ Xbox 宏盒子 —— 使用说明
   双击 XboxMacro.bat → 界面里改：
     · 触发键、触发方式（toggle 按一下开关 / hold 按住才放）
     · 按下时长、技能间隔
-    · 5 个技能各自的 名称 / 按键 / 冷却毫秒 / 抖动±毫秒
-  改完点"保存并编译固件"（会自动编译并等你按住 BOOT 插线烧录）
+    · 技能表里每个技能的 名称 / 按键 / 冷却毫秒 / 抖动±毫秒（1~20 个）
+  改完点"保存配置"保存到 config\skills.txt，再点"编译并烧录"（会自动编译并等你按住 BOOT 插线烧录）
   编译成功后：
     按住板子 BOOT 键 → 插 USB → 松开（板子变成 U 盘）
     双击 XboxMacro.bat →「编译并烧录」（或命令行 flash.bat）
@@ -38,12 +38,11 @@ Xbox 宏盒子 —— 使用说明
   会自动从 D 到 Z 找带 INFO_UF2.TXT 且内容写着 RP2350 的那个盘，不用你手动改。
   整个 XboxMacro 文件夹可以拷到任何 Windows 10/11（64 位）电脑直接用：
     · 不需要装 Python、不需要改环境变量、不写注册表
-    · 前提是 tools\\ 文件夹一起拷过去（约 1.4 GB 绿色工具链）
-    · 只拷了源码（比如从 Git 克隆）→ 先跑一次 scripts\\setup-toolchain.ps1
+    · 只想烧录默认固件 → 直接双击 flash.bat，使用仓库自带 prebuilt\xbox_macro.uf2，不需要 tools\ 工具链
+    · 要改技能并重新编译 → 先跑一次 scripts\setup-toolchain.ps1（约 1.4 GB 绿色工具链）
 
 【测试与排障】
   checkpad.bat     电脑侧实时看按键（确认电脑能看到手柄、能看到按键）
-  flash.bat diag   烧诊断固件：板子变成串口设备，用来看主机侧枚举/报告日志
   flash.bat        烧回正式固件
 
 【文件说明】
@@ -51,16 +50,21 @@ Xbox 宏盒子 —— 使用说明
   checkpad.bat       手柄按键实时显示
   flash.bat          把正式固件烧进板子（会自动等 BOOT 盘）
   XboxMacro.bat      技能设置界面（技能数量可增减）
-  flash.bat diag     烧诊断固件（排障用）
   flash.bat          烧回正式固件
   config\skills.txt  技能配置（设置界面读写的文件，也可手改）
+  prebuilt\          预编译固件（flash.bat 在没有本地编译产物时自动使用）
   firmware\          正式固件源码 + 编译产物
-  firmware_diag\     诊断固件源码
-  tools\             绿色工具链（cmake / ninja / arm-gcc / pico-sdk / tinyusb / 驱动库 / 脚本）
-  docs\              参考资料与抓包日志
+  tools\             本地编译工具链（cmake / ninja / gcc / pico-sdk / pio_usb / tusb_xinput，不上传）
+  docs\              使用说明与架构说明
+
+【独占键 MUTE（v1.3.6 起）】
+  在 config\skills.txt 里加一行 MUTE = RB,RS（逗号分隔，可写多个）
+  这些键仍可被宏引擎当触发键或技能键读取，但不会从手柄输出里发给电脑，
+  相当于多出几个"只有宏盒子认识"的键，游戏里不会误触发。
+  界面「保存配置」会原样保留 MUTE 行。
 
 【常见问题】
-  · 手柄灯亮但电脑没反应：确认 USB-C 用的是数据线；确认板子烧的是正式固件（不是诊断固件）
+  · 手柄灯亮但电脑没反应：确认 USB-C 用的是数据线；确认板子烧的是正式固件（重新执行 flash.bat 烧录 prebuilt\xbox_macro.uf2）
   · 电脑看不到手柄：设备管理器里找"支持 Windows 的 XBOX 360 手柄"，驱动 xusb22
   · 技能放不出来：游戏里如果技能不在手柄按键上而是键盘，宏就按不到——本方案只发手柄按键
   · 触发键在游戏里也有功能：触发键本身会原样转发给游戏，必要时在设置界面换一个触发键

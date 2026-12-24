@@ -1,6 +1,6 @@
 /*
  * macro.c —— 宏引擎实现
- * 配置来自 macro_config.h（由 tools/gen_config.py 从 config/skills.txt 生成）
+ * 配置来自 macro_config.h（由 scripts/gen_config.ps1 从 config/skills.txt 生成）
  *
  * 支持两类技能：
  *   · 数码键：叠加到 wButtons（A/B/X/Y/LB/RB/LS/RS/十字/START/BACK）
@@ -8,6 +8,10 @@
  */
 #include "macro.h"
 #include "macro_config.h"
+
+#ifndef MACRO_MUTE_MASK
+#define MACRO_MUTE_MASK 0u
+#endif
 
 typedef struct { uint32_t ready_at; } skill_rt_t;
 
@@ -35,12 +39,12 @@ void macro_init(void)
     active = false; last_trigger = false;
 }
 
-bool macro_active(void) { return active; }
-
 void macro_stop(void)
 {
     active = false;
     pressing = 0; pressing_ana = 0; pressing_val = 0;
+    hold_until = 0;
+    gap_until  = 0;
 }
 
 /* 触发条件：数码键按下，或对应扳机超过阈值 */
@@ -81,9 +85,6 @@ void macro_process(uint16_t pad_buttons, uint8_t pad_lt, uint8_t pad_rt,
     last_trigger = trig;
 
     /* 独占键（MUTE）：这类键只给宏引擎当触发/技能用，不从手柄输出里发给电脑 */
-#ifndef MACRO_MUTE_MASK
-#define MACRO_MUTE_MASK 0u
-#endif
     out->buttons = (uint16_t)(pad_buttons & (uint16_t)(~MACRO_MUTE_MASK));
     out->lt      = pad_lt;
     out->rt      = pad_rt;

@@ -1,12 +1,9 @@
 @echo off
 rem ============================================================
 rem  Xbox 宏盒子 —— 烧录（自动等 BOOTSEL 盘，盘符不写死）
-rem
 rem  用法：
-rem    flash.bat            烧正式固件 firmware\build\xbox_macro.uf2
-rem    flash.bat diag       烧诊断固件 firmware_diag\build\xbox_diag.uf2
+rem    flash.bat            烧正式固件（优先 firmware\build，其次 prebuilt\xbox_macro.uf2）
 rem    flash.bat 路径.uf2   烧指定文件
-rem
 rem  操作：按住板子 BOOT 键 → 插 USB → 松开，脚本自己找盘并写入
 rem ============================================================
 setlocal
@@ -14,12 +11,16 @@ set "ROOT=%~dp0"
 if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
 
 set "FW=%~1"
-if "%FW%"==""        set "FW=%ROOT%\firmware\build\xbox_macro.uf2"
-if /i "%FW%"=="diag" set "FW=%ROOT%\firmware_diag\build\xbox_diag.uf2"
+if not "%FW%"=="" goto have_fw
+rem 优先用本地刚编译的固件；没有编译过则用仓库自带预编译固件（下载即用）
+set "FW=%ROOT%\firmware\build\xbox_macro.uf2"
+if exist "%FW%" goto have_fw
+set "FW=%ROOT%\prebuilt\xbox_macro.uf2"
+:have_fw
 
 if not exist "%FW%" (
     echo [X] 找不到固件：%FW%
-    echo     先编译：build.bat
+    echo     先编译 build.bat，或确认 prebuilt\ 目录里有预编译固件
     pause
     exit /b 1
 )

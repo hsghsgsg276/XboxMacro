@@ -1,5 +1,5 @@
 ﻿# 手柄读数检测 —— 直接调用 Windows XInput，看到的就是游戏看到的东西
-# 用法：右键“使用 PowerShell 运行”，或  powershell -ExecutionPolicy Bypass -File 2_手柄检测.ps1
+# 用法：双击 checkpad.bat，或 powershell -ExecutionPolicy Bypass -File scripts\checkpad.ps1
 
 Add-Type -Language CSharp @"
 using System;

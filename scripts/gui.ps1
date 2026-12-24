@@ -436,6 +436,7 @@ $btnSave.Add_Click({
     [void]$sb.AppendLine('# GAP_MS   两个技能之间最小间隔')
     [void]$sb.AppendLine('# HOLD_MS  每个技能按下保持时间')
     [void]$sb.AppendLine('# SKILL    名称  按键  冷却毫秒  抖动±毫秒   ← 行数不限')
+    [void]$sb.AppendLine('# MUTE     独占键，逗号分隔：只给宏引擎用，不发给电脑（如 MUTE = RB,RS）')
     [void]$sb.AppendLine('# ---------------------------------------------------------')
     [void]$sb.AppendLine("TRIGGER = $($cbTrig.SelectedItem)")
     $m = 'toggle'; if ($cbMode.SelectedIndex -eq 1) { $m = 'hold' }
@@ -478,17 +479,6 @@ $script:flashTries   = 0
 function Start-Build([bool]$thenFlash) {
     if ($script:buildProc -and -not $script:buildProc.HasExited) { Log '编译正在进行，请稍候'; return }
     if (-not (Test-Path $buildBat)) { Log "找不到 build.bat：$buildBat"; return }
-    # 路径必须是纯英文：cmake 遇中文会崩（0xE06D7363），或把乱码路径写进缓存，改回英文也一直报错
-    $nonAscii = $false
-    foreach ($ch in $script:rootDir.ToCharArray()) {
-        if ([int]$ch -gt 127) { $nonAscii = $true; break }
-    }
-    if ($nonAscii) {
-        Log '路径含中文/全角字符，CMake 无法处理。请把整个 XboxMacro 文件夹移到纯英文路径（例如 D:\XboxMacro）再编译'
-        $lblActTip.Text = '路径含中文，请改到纯英文路径'
-        $lblActTip.ForeColor = $C_ERR
-        return
-    }
 
     $script:pendingFlash = $thenFlash
     $script:flashDone = $false

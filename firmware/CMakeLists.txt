@@ -37,14 +37,13 @@ target_include_directories(xbox_macro PRIVATE src ${TUSB_XINPUT_DIR})
 target_sources(xbox_macro PRIVATE
     ${PICO_SDK_PATH}/lib/tinyusb/src/portable/raspberrypi/pio_usb/hcd_pio_usb.c
 )
-target_compile_definitions(xbox_macro PRIVATE
-    PICO_DEFAULT_UART_TX_PIN=0
-    CFG_TUH_XINPUT=1
-)
+# 本项目源码开启常用告警；第三方库保持原有编译选项
+target_compile_options(xbox_macro PRIVATE -Wall -Wextra)
 
 target_link_libraries(xbox_macro
     pico_stdlib
     pico_multicore
+    pico_unique_id
     tinyusb_device
     tinyusb_host
     pio_usb

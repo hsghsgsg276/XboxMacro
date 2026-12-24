@@ -20,6 +20,5 @@ void macro_init(void);
 void macro_process(uint16_t pad_buttons, uint8_t pad_lt, uint8_t pad_rt,
                    uint32_t now_ms, macro_out_t *out);
 void macro_stop(void);          /* 手柄被拔掉时强制关宏，避免空放技能 */
-bool macro_active(void);
 
 #endif

@@ -3,8 +3,9 @@ tools/
 
 # 编译输出
 firmware/build/
-firmware_diag/build/
 *.uf2
+# 仓库自带预编译固件，供下载后直接 flash.bat 烧录，不依赖工具链
+!prebuilt/xbox_macro.uf2
 *.bin
 *.elf
 *.hex
@@ -13,15 +14,13 @@ firmware_diag/build/
 *.o
 *.d
 
-# 生成物（由 scripts/gen_config.py 产出）
+# 生成物（由 scripts/gen_config.ps1 产出）
 firmware/src/macro_config.h
 
-# 运行/调试日志
-docs/*.txt
-docs/logs/
-!docs/使用说明.txt
+# 下载缓存与运行产物
 *.log
 *.err
+*.part
 
 # 系统与编辑器
 Thumbs.db
@@ -31,5 +30,4 @@ desktop.ini
 .vscode/
 __pycache__/
 *.pyc
-docs/diag/
 config/flash_count.txt

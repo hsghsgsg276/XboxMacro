@@ -1,5 +1,32 @@
 # 更新记录
 
+## 1.4.0
+
+- **固件稳定性**：
+  - 主循环按 1ms 节流上报（与真 360 有线手柄周期一致），不再每个 CPU 空转周期都调用 `xinput_send`
+  - 跨核手柄状态增加二次确认读取，避免 core1 更新途中被 core0 读到半更新值
+  - 手柄拔插时清零 `hold_until` / `gap_until`，重插后不会残留旧节流的空窗；未挂载的槽位不再接收报告回调
+  - IN 端点传输失败时不清掉待发缓存，避免偶发失败丢包；`xinput_init` 同时清空待发缓冲
+  - 删除从未被调用的 `xinput_task` 空函数与失效注释
+  - 项目源码启用 `-Wall -Wextra` 编译告警（第三方库保持原配置）
+  - 设备序列号改为由 RP2350 芯片唯一 ID 生成（7 位十六进制），不再所有板子共用固定 `0800C93`
+  - IN 端点 `bInterval` 改为 4ms，与正版 Xbox 360 有线手柄的心跳一致
+- **构建与工具链**：
+  - 修复 `scripts/setup-toolchain.ps1` 中已失效的 Pico-PIO-USB 仓库地址（改为 `sekigon-gonnoc/Pico-PIO-USB` v0.7.3 标签），并校验下载文件 ZIP 魔数，避免把 404 页面当成压缩包
+  - `scripts/check_cache.ps1` 只允许清理项目内的 `firmware\build`，路径比较忽略大小写与末尾斜杠；移除无意义的 `placeholder` 空分支
+  - `scripts/gen_config.ps1` 增加数值范围、技能数量和语法完整性校验，配置项写错时明确报错而不是静默忽略
+  - 清理无用代码：删除未被调用的 `xinput_ready()`、`macro_active()`，去掉未使用的头文件引用与编译定义，并把 `XI_EP_OUT` 默认值改为与端点描述符一致的 `0x02`
+  - `.gitignore` 排除 `*.part` 等运行产物
+  - **支持中文/空格项目路径**：新增 `scripts/prepare-ascii-env.ps1`，中文/空格路径会自动在
+    `%LOCALAPPDATA%\XboxMacro（用户名含中文时为 %PUBLIC%\XboxMacro）` 建立纯英文项目目录联接（不复制项目文件）与 GCC 纯英文前缀（仅复制约 105 MB 可执行文件），
+    `build.bat` 全程使用 `PROJ_ROOT` / `GCC_ROOT` 调 CMake、Ninja、GCC；纯英文路径则直接沿用原路径、不产生额外开销。
+    `check_path.ps1` 不再拦截中文路径，只保留提示；`gui.ps1` 也移除了“必须移到英文路径”的限制。
+    实测在含中文的本地路径下执行 `build.bat` 可完整编译并生成 `firmware\build\xbox_macro.uf2`。
+- **文档**：补齐配置文件 `MUTE` 说明、第三方依赖清单与许可；修正 README 中“本机已初始化好仓库”等对公开仓库不友好的措辞
+  - **下载即用**：仓库新增 `prebuilt\xbox_macro.uf2`（约 115 KB），`flash.bat` 在本地没有编译结果时自动烧录预编译固件，下载仓库后无需工具链即可使用
+  - **精简目录**：删除 `打包便携版.bat`、`scripts\make-package.ps1`、`Git命令行.bat`、便携 Git（`tools\git`）、下载缓存（`tools\_dl`）、诊断固件相关文件（`firmware_diag\`、`prebuilt\xbox_diag.uf2`、`scripts\capture.ps1`）、`.github\` CI、构建产物与抓包日志；本目录只保留源码、脚本、文档和预编译固件
+  - 删除不参与编译的 `docs\ref_*` 参考资料；README 补充“下载即用”说明，并如实说明 USB 描述符/行为层面仍存在的可检测差异与风险
+
 ## 1.3.6
 
 - **新增「独占键」MUTE**：`config\skills.txt` 写 `MUTE = RB,RS`，这些键仍然可以被宏引擎读到（当触发键或技能键），

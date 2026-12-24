@@ -3,13 +3,12 @@
  *   core1：rhport1（USB-A 口 / PIO-USB）host，读真手柄
  *   core0：rhport0（USB-C 口 / 原生 USB）device，对电脑伪装成原装 Xbox 360 手柄
  *
- * 支持两只手柄热切换，同一时间只有"最近插上的那只"驱动输出，功能完全一致：
+ * 保留多手柄槽位：最近插上的那只驱动输出，拔掉自动回退；当前单 USB-A 口一次接一只
+ * （CFG_TUH_HUB=0 未启用集线器支持），两类手柄协议处理完全一致：
  *   · 正版 Xbox 手柄（GIP: FF/47/D0）
  *   · 国产手柄 2.4G/2.5G dongle（XInput 360 兼容: FF/5D/00 或 FF/5D/01）
- * 电脑侧始终只有一只原装 Xbox 360 手柄，设备描述符与单手柄版完全一致。
+ * 电脑侧始终只有一只标准 Xbox 360 有线手柄，设备描述符与单手柄版完全一致。
  */
-#include <string.h>
-#include <stdlib.h>
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
 #include "hardware/clocks.h"
@@ -19,7 +18,8 @@
 #include "xinput_device.h"
 #include "macro.h"
 
-#define PAD_SLOTS 8   /* 用 dev_addr 做下标，够用（CFG_TUH_DEVICE_MAX=4） */
+#define PAD_SLOTS 8   /* 用 dev_addr 做下标，够用（CFG_TUH_DEVICE_MAX=2） */
+#define OUTPUT_INTERVAL_MS 1u   /* 对电脑上报周期：1ms 与真 360 有线手柄一致 */
 
 static xinput_state_t out_state;
 
@@ -34,6 +34,22 @@ typedef struct {
 } pad_view_t;
 
 static pad_view_t pads[PAD_SLOTS];
+
+/* 跨核共享状态一致性：core1 先写数据、最后置 ok=true；core0 先读 ok、再读其它字段。
+ * 选取数据时做一次镜像 + 二次确认 ok，不一致就视为该槽暂时无效，避免读到半更新值。 */
+static bool read_pad(int8_t slot, xinput_state_t *st)
+{
+    if (slot < 0 || slot >= PAD_SLOTS) return false;
+    if (!pads[slot].ok) return false;
+    st->buttons = pads[slot].buttons;
+    st->lt      = pads[slot].lt;
+    st->rt      = pads[slot].rt;
+    st->lx      = pads[slot].lx;
+    st->ly      = pads[slot].ly;
+    st->rx      = pads[slot].rx;
+    st->ry      = pads[slot].ry;
+    return pads[slot].ok != false;
+}
 
 /* 当前生效的手柄：最近插上的那只。同一时间只有它能驱动输出，
  * 另一只随时可以插上顶替（热切换），电脑侧始终只有一只手柄。 */
@@ -84,7 +100,7 @@ void tuh_xinput_umount_cb(uint8_t dev_addr, uint8_t instance)
 void tuh_xinput_report_received_cb(uint8_t dev_addr, uint8_t instance,
                                    xinputh_interface_t const *xi, uint16_t len)
 {
-    if (dev_addr < PAD_SLOTS && len > 0 && xi->new_pad_data) {
+    if (dev_addr < PAD_SLOTS && len > 0 && xi->new_pad_data && pads[dev_addr].ok) {
         pads[dev_addr].buttons = xi->pad.wButtons;
         pads[dev_addr].lt      = xi->pad.bLeftTrigger;
         pads[dev_addr].rt      = xi->pad.bRightTrigger;
@@ -139,37 +155,35 @@ int main(void)
     while (true) {
         tud_task();
 
+        uint32_t now = to_ms_since_boot(get_absolute_time());
+        static uint32_t last_send = 0;
+        /* 1ms 节流：避免USB 满速中断端点被灌满，同时与真手柄心跳周期一致 */
+        if ((int32_t)(now - last_send) < (int32_t)OUTPUT_INTERVAL_MS) {
+            tight_loop_contents();
+            continue;
+        }
+        last_send = now;
+
         /* 只取当前生效的那只手柄（最近插上的一只） */
         int8_t  a = active_slot;
-        uint16_t btns = 0;
-        uint8_t  lt = 0, rt = 0;
-        int16_t  bx = 0, by = 0, brx = 0, bry = 0;
-
-        if (a >= 0 && pads[a].ok) {
-            btns = pads[a].buttons;
-            lt   = pads[a].lt;
-            rt   = pads[a].rt;
-            bx   = pads[a].lx; by = pads[a].ly;
-            brx  = pads[a].rx; bry = pads[a].ry;
-        }
-
-        uint32_t now = to_ms_since_boot(get_absolute_time());
+        xinput_state_t pad = {0};
+        bool online = read_pad(a, &pad);
 
         macro_out_t mo;
-        if (a < 0) {
+        if (!online) {
             macro_stop();                 /* 没有手柄在线：强制关宏，别空放技能 */
             mo.buttons = 0; mo.lt = 0; mo.rt = 0;
         } else {
-            macro_process(btns, lt, rt, now, &mo);
+            macro_process(pad.buttons, pad.lt, pad.rt, now, &mo);
         }
 
         out_state.buttons = mo.buttons;
         out_state.lt      = mo.lt;
         out_state.rt      = mo.rt;
-        out_state.lx      = bx;
-        out_state.ly      = by;
-        out_state.rx      = brx;
-        out_state.ry      = bry;
+        out_state.lx      = pad.lx;
+        out_state.ly      = pad.ly;
+        out_state.rx      = pad.rx;
+        out_state.ry      = pad.ry;
 
         xinput_send(&out_state);
     }

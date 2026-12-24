@@ -2,7 +2,7 @@
 
 一块 **RP2350 USB-A 迷你开发板** 做成的硬件级手柄宏盒子：真实 Xbox 手柄插在板子上，板子插电脑。
 按一下指定按键，板子就在你真实按键之外"叠加"按出若干技能键，各自按自己的冷却循环释放。
-电脑侧只看到一只 **原装 Xbox 360 有线手柄**，不装任何软件、不注入进程、不模拟键盘。
+电脑侧只看到一只 **标准 Xbox 360 有线手柄**（VID `045E` / PID `028E`，Windows 自带 xusb22 驱动），不装任何软件、不注入进程、不模拟键盘。
 
 ```
   真手柄  ┌──────────────────────────┐   USB-C    ┌─────────┐
@@ -17,13 +17,13 @@
 ## 特性
 
 - **硬件级**：宏在板子上生成，电脑端零软件、零驱动、零脚本
-- **伪装成原装设备**：VID `045E` / PID `028E`（Xbox 360 有线手柄），xusb22 原生驱动
+- **兼容标准驱动**：设备描述符按 Xbox 360 有线手柄配置（VID `045E` / PID `028E`），由系统 xusb22 原生驱动接管，序列号由芯片唯一 ID 生成
 - **双核架构**：core1 跑 PIO-USB 主机读手柄，core0 跑 USB 设备 + 宏引擎，互不阻塞
 - **技能数量任意**：界面里想加几个加几个（1~20 个），每个技能独立冷却 + 独立抖动
 - **数码键 + 模拟扳机**：A/B/X/Y/LB/RB/LS/RS/十字键/START/BACK，以及 LT/RT（满量程 255）
 - **两种触发方式**：`toggle`（按一下开，再按一下停）/ `hold`（按住才放）
 - **兼容两类手柄**：正版 Xbox 有线手柄（GIP 协议）、国产 2.4G dongle（标准 XInput）
-- **单只生效 + 热切换**：同时插两只也只有最近插上的那只有效，拔掉自动回退，不会双份放技能
+- **单只生效 + 热切换**：代码保留多手柄槽位（最近插上的生效、拔掉回退），但当前 USB-A 单口一次只接一只；`CFG_TUH_HUB=0` 未启用集线器支持，不能同时接两只
 - **界面里一键编译并烧录**：自动等你按住 BOOT 插线，检测到磁盘就拷贝固件并重启
 
 ## 硬件
@@ -38,14 +38,26 @@
 
 线材要求：Type-C 线必须能传数据（只充电的线不行）。手柄插 USB-A 时板子由电脑供电，不需要额外电源。
 
+## 下载即用（无需安装工具链）
+
+从 GitHub 下载/克隆本仓库后，解压到任意路径（中文路径也可以）：
+
+1. 双击 **`flash.bat`**，按住板子 **BOOT** 键把 USB-C 插到电脑，脚本会自动找到 `RP2350` 盘并写入仓库自带的预编译固件（`prebuilt\xbox_macro.uf2`），板子重启即可使用；
+2. 双击 **`checkpad.bat`** 可以实时查看按键与扳机数值；
+3. 只有想改技能表/触发键并重新编译时，才需要运行一次 `scripts\setup-toolchain.ps1`（约 1.4 GB），然后双击 `XboxMacro.bat` 或 `build.bat`。
+
+仓库只包含源码、脚本、文档和约 115 KB 的预编译固件（`prebuilt\xbox_macro.uf2`），不包含 `tools\` 工具链和 `firmware\build\` 构建产物。
+
+> 预编译固件使用 `config\skills.txt` 里的默认技能。修改技能后点“编译并烧录”会生成并烧入新的 `firmware\build\xbox_macro.uf2`；`flash.bat` 会优先烧本地编译结果，没有编译结果时回退到 `prebuilt\`。
+
 ## 环境要求（换电脑照这个看）
 
 | 项目 | 要求 | 说明 |
 | --- | --- | --- |
 | 系统 | Windows 10 / 11（64 位） | 只用系统自带的 PowerShell 5.1 |
 | Python | **不需要** | 配置生成、UF2 打包已经全部用 PowerShell 重写 |
-| 路径 | 纯英文、无空格最佳 | 中文路径会让 cmake 报 `0xE06D7363` |
-| 磁盘 | 约 1.5 GB | `tools\` 工具链占大头 |
+| 路径 | 任意路径（支持中文/空格） | 中文/空格路径会自动在 `%LOCALAPPDATA%\XboxMacro（用户名含中文时为 %PUBLIC%\XboxMacro）` 建纯英文目录联接 + GCC 桥接，不需要手动移目录 |
+| 磁盘 | 约 1.5 GB + 约 105 MB | `tools\` 工具链占大头；中文路径首次编译会复制约 105 MB GCC 可执行文件到桥接目录 |
 
 **换电脑 / 换目录怎么用**：整个 `XboxMacro` 文件夹拷过去就行（含 `tools\`），脚本里所有路径都是从自身位置推的，
 没有任何写死的盘符、用户名或绝对路径。只有三种情况需要额外处理：
@@ -128,12 +140,14 @@ SKILL 技能3 X  6000  80
 XboxMacro/
 ├─ XboxMacro.bat          启动设置界面（入口）
 ├─ build.bat              一键编译
-├─ flash.bat              烧录（自动等 BOOTSEL，flash.bat diag 烧诊断固件）
+├─ flash.bat              烧录（自动等 BOOTSEL）
 ├─ checkpad.bat           手柄按键实时检测
-├─ Git命令行.bat          打开带便携 git 的终端
 ├─ VERSION / CHANGELOG.md / LICENSE / README.md / .gitignore / .gitattributes
 ├─ config/
-│  └─ skills.txt          技能配置（界面读写）
+│  ├─ skills.txt          技能配置（界面读写）
+│  └─ flash_count.txt     本机烧录次数（git 忽略）
+├─ prebuilt/              预编译固件（下载后 flash.bat 直接烧录，无需工具链）
+│  └─ xbox_macro.uf2
 ├─ firmware/              正式固件
 │  ├─ CMakeLists.txt
 │  └─ src/
@@ -142,7 +156,6 @@ XboxMacro/
 │     ├─ macro_config.h   由 skills.txt 自动生成，勿手改
 │     ├─ usb_descriptors.c  Xbox 360 有线手柄描述符
 │     └─ tusb_config.h    TinyUSB 配置
-├─ firmware_diag/         诊断固件（CDC 串口打印枚举/GIP 解析过程）
 ├─ scripts/
 │  ├─ gui.ps1             设置界面
 │  ├─ gen_config.ps1      skills.txt → macro_config.h
@@ -151,42 +164,54 @@ XboxMacro/
 │  ├─ find-bootsel.ps1    找 BOOTSEL 盘，flash.bat 用
 │  ├─ setup-toolchain.ps1 下载绿色工具链
 │  ├─ checkpad.ps1        手柄检测
-│  ├─ capture.ps1         诊断固件串口抓日志
-├─ docs/                  说明、界面截图、参考稿、docs/diag/ 抓包日志
-└─ tools/                 绿色工具链（git 忽略，1.4 GB）
+│  ├─ check_cache.ps1     跨目录/中文路径构建缓存自愈
+│  └─ prepare-ascii-env.ps1 中文/空格路径 → 纯英文目录联接 + GCC 桥接
+├─ docs/                  架构说明、界面截图、使用说明
+└─ tools/                 绿色工具链（git 忽略，约 1.4 GB，由 setup-toolchain.ps1 安装）
 ```
 
-## 上传到 Git 分享
+## 克隆与贡献
 
-`tools\` 里有 1.4 GB 的工具链和便携版 Git，已经在 `.gitignore` 里排除，仓库只有源码（几十 KB）。
+`tools\` 里有 1.4 GB 的工具链，已经在 `.gitignore` 里排除，仓库只有源码、脚本、文档和 `prebuilt\` 预编译固件。
 
-本机已经初始化好仓库并做了首个提交，只差一个远端地址：
-
-1. 在 GitHub/Gitee 新建空仓库（不要勾选 README）
-2. 双击 **`Git命令行.bat`**（自动把便携 git 加进 PATH，工作目录就是项目根）
-3. 依次执行：
+本目录默认不带 `.git` 元数据。首次上传到 GitHub 时用电脑上已安装的 Git 执行：
 
 ```bat
-git remote add origin https://github.com/你的用户名/xbox-macro-box.git
+git init
+git add -A
+git commit -m "Xbox 宏盒子 1.4.0"
+git remote add origin https://github.com/<你的用户名>/<仓库名>.git
 git push -u origin main
 ```
 
-之后每次改完：
+`.gitignore` 会自动排除 `tools\`、构建产物、抓包日志和本机运行文件。
 
-```bat
-git add -A
-git commit -m "改了哪些技能"
-git push
+克隆后只需一次：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup-toolchain.ps1
 ```
 
-别人克隆后不需要仓库里的工具，跑一次 `scripts\setup-toolchain.ps1` 就能把工具链补齐。
+然后把整个 `XboxMacro` 文件夹放到任意本地路径（中文/空格路径也可以），双击 `build.bat` 即可编译。
+README 与 `config\skills.txt` 是主要的配置入口；`firmware\src\macro_config.h` 为生成物，请勿手工修改。
+
+提交前建议确认：
+
+```bat
+build.bat
+```
+
+关于接口、数据格式与接手开发说明，见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
 ## 常见问题
 
-**电脑看到的是不是可疑设备？**
-设备树、VID/PID、接口类、驱动与正版 360 有线手柄一致。仍有只有抓 USB 描述符才看得出的差别：
-本机 1 个接口 / 49 字节（正版 4 接口约 153 字节）、IN 端点 `bInterval=1`（正版 4）、
-"变了才发"（正版 4ms 周期心跳）、序列号固定。这些差异**不会**被游戏或反作弊读到按键内容以外的东西，
-但如果要更贴近，可以按 `docs/` 里的记录继续对齐描述符和心跳。
+**电脑/游戏会识别出这是自制板子吗？**
+大多数游戏通过 Windows XInput（xusb22）读取手柄，看到的按键、扳机、摇杆与 360 有线手柄一致，
+没有软件注入、虚拟驱动或模拟键盘，所以普通游戏通常不会把它当成异常设备。但**不能保证任何游戏或反作弊都识别不出**：
+
+- 抓取完整 USB 描述符仍可看到差异：本机只有 1 个接口 / 49 字节配置描述符（正版 360 有线手柄含音频等接口，约 4 个接口 / 153 字节）。我们已用芯片唯一 ID 生成序列号、IN 端点按 4ms 心跳上报以尽量贴近正版，但这些差异仍可能被专门的检测工具读到；
+- 宏按键是板子按定时序列生成的，游戏端只能看到"手柄输入"，但固定循环、机械节奏等行为特征仍可能在行为分析中被发现；
+- 使用硬件宏可能违反部分游戏的用户协议或反作弊规则。请只用于单机、无障碍辅助或个人研究，不要在竞技/联机游戏中作弊，使用风险自负。
 
 **板子的盘符不是 E: 怎么办？**
 不用管。所有脚本都不写死盘符：从 `D:` 到 `Z:` 逐个检查根目录的 `INFO_UF2.TXT`，
@@ -200,7 +225,7 @@ git push
 
 **手柄插上没反应？**
 先 `checkpad.bat` 看有没有 XInput 设备；有设备没按键 → 检查是不是插在板子的 USB-A 口、手柄是否被板子供电（灯亮）；
-换了国产 dongle 请等 3 秒再按键。板子本身枚举异常时烧 `flash.bat diag` 诊断固件，用 `scripts\capture.ps1` 抓日志。
+换了国产 dongle 请等 3 秒再按键。板子本身枚举异常时，确认 USB-C 是数据线且板子已进入 BOOTSEL，重新执行 `flash.bat` 烧录 `prebuilt\xbox_macro.uf2`。
 
 **整个文件夹搬到别的电脑 / 换个盘，编译就报找不到 crt0.o？**
 `firmware\build\CMakeCache.txt` 里存的是绝对路径（本机 `C:/Users/...`）。`build.bat` 现在会先跑
@@ -222,8 +247,9 @@ XInput 协议里手柄只有 16 个按钮位，**没有第 17、18 个位置**�
 **改了技能不生效？**
 只点了「保存配置」。宏表是编译期常量，需要「编译并烧录」。
 
-**编译报 `0xE06D7363`？**
-项目路径里有中文或空格。请放在纯英文路径下（如 `C:\XboxMacro`）。
+**编译报 `cannot find -lgcc` / `-lc`，或 `0xE06D7363`？**
+旧版本在中文路径下会出现这个问题；1.4.0 起 `build.bat` 会自动在 `%LOCALAPPDATA%\XboxMacro（用户名含中文时为 %PUBLIC%\XboxMacro）` 建立纯英文目录联接与 GCC 桥接，无需把项目移到英文路径。
+如果仍然报错：先删除 `%LOCALAPPDATA%\XboxMacro（用户名含中文时为 %PUBLIC%\XboxMacro）` 下的缓存重试；确认 `tools\` 工具链是完整解压的（可重跑 `scripts\setup-toolchain.ps1`）。
 
 **一直往里写固件，会不会把板子写坏？**
 几乎不会。RP2350 板载的是 QSPI NOR Flash（4 KB 一个擦除块，标称每块约 10 万次擦写）。
@@ -240,6 +266,18 @@ XInput 协议里手柄只有 16 个按钮位，**没有第 17、18 个位置**�
 仅供个人单机游戏、无障碍辅助与学习嵌入式 USB 使用。请遵守所玩游戏的用户协议与平台规则，
 不要用于竞技游戏作弊。使用风险自负。
 
+## 第三方依赖与许可
+
+工具链与库由 `scripts\setup-toolchain.ps1` 下载到 `tools\`（不随仓库分发）：
+
+| 组件 | 版本 | 许可 | 用途 |
+| --- | --- | --- | --- |
+| Raspberry Pi Pico SDK | 2.1.1 | BSD-3-Clause | RP2350 底层 SDK |
+| TinyUSB | `86ad6e5` | MIT | USB device/host 协议栈 |
+| Pico-PIO-USB | 0.7.3 | MIT | USB-A 口 PIO-USB 主机 |
+| tusb_xinput | `master` | MIT | Xbox 手柄主机侧类驱动 |
+| Ninja / CMake / Arm GCC | 1.12.1 / 3.31.5 / 13.3.1 | 各自上游许可 | 交叉编译工具链 |
+
 ## 许可
 
-MIT，见 [LICENSE](LICENSE)。
+本项目代码采用 MIT，见 [LICENSE](LICENSE)。

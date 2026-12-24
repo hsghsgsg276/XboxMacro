@@ -1,25 +1,22 @@
 ﻿<#
-  check_path.ps1 —— 检查项目路径是否纯英文
-  CMake 遇到非 ASCII 路径会崩（0xE06D7363），或者把乱码路径写进 CMakeCache.txt，
-  之后即使改回英文目录也会一直报 "CMakeCache.txt directory ... is different"。
-  所以编译前先拦一道，给出明确提示，而不是让用户去猜。
-  退出码：0 = 路径正常；2 = 路径含中文/全角字符
+  check_path.ps1 —— 路径兼容性预检（中文/空格路径由纯英文访问路径与 GCC 桥接自动处理）
+  因 xPack arm-none-eabi-gcc 以自身路径推导库目录，中文路径下会报
+  "cannot find -lgcc / -lc"；build.bat 会先调用 prepare-ascii-env.ps1
+  在 %LOCALAPPDATA%\XboxMacro\ 建立项目目录联接（纯英文访问路径）与 GCC 桥接，
+  因此这里只做提示与目录校验。
+  退出码：0 = 可以继续；2 = 路径异常（不存在）
 #>
 param([string]$Root)
 
 if (-not $Root) { $Root = Split-Path -Parent $PSScriptRoot }
+$Root = $Root.Trim().Trim('"')
+if (-not (Test-Path -LiteralPath $Root)) { exit 2 }
 
-$bad = @()
+$nonAscii = $false
 foreach ($ch in $Root.ToCharArray()) {
-    if ([int]$ch -gt 127) { $bad += $ch }
+    if ([int]$ch -gt 127 -or $ch -eq ' ') { $nonAscii = $true; break }
 }
-
-if ($bad.Count -eq 0) { exit 0 }
-
-Write-Host ''
-Write-Host '  [X] 项目路径里有中文/全角字符，CMake 无法处理：'
-Write-Host "      $Root"
-Write-Host '      症状：编译报 0xE06D7363，或缓存里写成乱码路径，改回英文目录后也一直报错。'
-Write-Host '      处理：把整个 XboxMacro 文件夹移到纯英文路径，例如 D:\XboxMacro，再点编译。'
-Write-Host ''
-exit 2
+if ($nonAscii) {
+    Write-Host '  提示：项目路径含中文/空格，编译将自动使用纯英文访问路径与 GCC 桥接（无需移动目录）。'
+}
+exit 0

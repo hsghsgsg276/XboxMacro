@@ -22,17 +22,25 @@ function Log($m) {
     Write-Host $line
 }
 
-function Get-File($name, $url) {
+function Get-File($name, $url, [int]$MinBytes = 50000) {
     $out = Join-Path $dl $name
-    if (-not $Force -and (Test-Path $out) -and ((Get-Item $out).Length -gt 50000)) {
+    if (-not $Force -and (Test-Path $out) -and ((Get-Item $out).Length -gt $MinBytes)) {
         Log "已存在 $name"; return $true
     }
     Log "下载 $name ..."
     $tries = @("https://ghfast.top/$url", "https://gh-proxy.com/$url", $url)
     foreach ($t in $tries) {
         if (Test-Path "$out.part") { Remove-Item -Force "$out.part" }
-        & curl.exe -L --retry 2 --retry-delay 2 --connect-timeout 15 -s -o "$out.part" $t
-        if ((Test-Path "$out.part") -and ((Get-Item "$out.part").Length -gt 50000)) {
+        & curl.exe -f -L --retry 2 --retry-delay 2 --connect-timeout 15 -s -o "$out.part" $t
+        # 检查 HTTP 404 返回的 HTML 错误页，避免把错误页当成 zip
+        if (Test-Path "$out.part") {
+            $head = [System.IO.File]::ReadAllBytes("$out.part")[0..([math]::Min(3, (Get-Item "$out.part").Length - 1))]
+            if ($head[0] -ne 0x50 -or $head[1] -ne 0x4B) {
+                Remove-Item -Force "$out.part"
+                continue
+            }
+        }
+        if ((Test-Path "$out.part") -and ((Get-Item "$out.part").Length -gt $MinBytes)) {
             Move-Item -Force "$out.part" $out
             Log ("完成 $name  " + [math]::Round((Get-Item $out).Length / 1MB, 1) + " MB")
             return $true
@@ -65,8 +73,8 @@ Get-File 'cmake.zip'    'https://github.com/Kitware/CMake/releases/download/v3.3
 Get-File 'gcc.zip'      'https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack/releases/download/v13.3.1-1.1/xpack-arm-none-eabi-gcc-13.3.1-1.1-win32-x64.zip' | Out-Null
 Get-File 'pico-sdk.zip' 'https://github.com/raspberrypi/pico-sdk/archive/refs/tags/2.1.1.zip' | Out-Null
 Get-File 'tinyusb.zip'  'https://github.com/hathach/tinyusb/archive/86ad6e56c1700e85f1c5678607a762cfe3aa2f47.zip' | Out-Null
-Get-File 'pio_usb.zip'  'https://github.com/sekigon-gonnocc/pio_usb/archive/refs/heads/main.zip' | Out-Null
-Get-File 'tusb_xinput.zip' 'https://github.com/ryzee119/tusb_xinput/archive/refs/heads/master.zip' | Out-Null
+Get-File 'pio_usb.zip'  'https://github.com/sekigon-gonnoc/Pico-PIO-USB/archive/refs/tags/0.7.3.zip' 5000 | Out-Null
+Get-File 'tusb_xinput.zip' 'https://github.com/ryzee119/tusb_xinput/archive/refs/heads/master.zip' 5000 | Out-Null
 
 Log '=== 阶段 2/3：解压 ==='
 if (-not (Test-Path (Join-Path $tool 'ninja\ninja.exe'))) {

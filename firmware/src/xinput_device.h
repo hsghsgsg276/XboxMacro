@@ -41,12 +41,8 @@ typedef struct {
 
 void xinput_init(void);
 void xinput_send(const xinput_state_t *st);
-bool xinput_ready(void);
 
 /* 电脑发来的震动（0-255），由 main.c 覆盖实现，转发给真手柄 */
 void xinput_rumble_cb(uint8_t left, uint8_t right);
-
-/* 由主循环驱动（内部按 4ms 节流） */
-void xinput_task(const xinput_state_t *st);
 
 #endif

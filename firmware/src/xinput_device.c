@@ -7,7 +7,7 @@
 #include "xinput_device.h"
 
 #define XI_EP_IN        0x81
-#define XI_EP_OUT       0x01
+#define XI_EP_OUT       0x02
 #define XI_REPORT_LEN   20
 
 static uint8_t  tx_buf[XI_REPORT_LEN];
@@ -48,18 +48,12 @@ void xinput_send(const xinput_state_t *st)
     }
 }
 
-bool xinput_ready(void) { return in_opened; }
-
 void xinput_init(void)
 {
     memset(tx_buf, 0, sizeof(tx_buf));
     tx_buf[1] = 0x14;
+    memset(pend_buf, 0, sizeof(pend_buf));
     pend_valid = false;
-}
-
-void xinput_task(const xinput_state_t *st)
-{
-    (void)st;
 }
 
 /* ---------- TinyUSB 类驱动 ---------- */
@@ -109,7 +103,7 @@ static bool xi_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_reque
 static bool xi_xfer_cb(uint8_t rhport, uint8_t ep_addr, xfer_result_t result, uint32_t xferred_bytes)
 {
     if (ep_addr == ep_in_addr) {
-        if (pend_valid) {
+        if (result == XFER_RESULT_SUCCESS && pend_valid) {
             memcpy(tx_buf, pend_buf, XI_REPORT_LEN);
             pend_valid = false;
         }

@@ -3,13 +3,17 @@
 # 批处理必须保持 CRLF，否则 cmd 解析会出错
 *.bat text eol=crlf
 *.cmd text eol=crlf
+# PowerShell 5.1 读取无 BOM 的 UTF-8 中文脚本会乱码，必须带 UTF-8 BOM 且保持 CRLF
+# 注意：不设置 working-tree-encoding（部分 Git 客户端不支持 UTF-8-BOM）；保留文件自身的 BOM 提交即可
 *.ps1 text eol=crlf
 
 # 源码与文档保持 LF
-*.py text eol=lf
 *.c text eol=lf
 *.h text eol=lf
 *.md text eol=lf
 *.txt text eol=lf
 *.cmake text eol=lf
 CMakeLists.txt text eol=lf
+
+# 预编译固件按二进制处理
+*.uf2 binary
