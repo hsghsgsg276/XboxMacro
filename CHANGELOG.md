@@ -1,5 +1,13 @@
 # 更新记录
 
+## 1.4.1
+
+- **修复时钟回拨后“无法创建固件 / 界面误报编译成功”**：
+  - `scripts/check_cache.ps1` 清理构建缓存改为直接操作**真实路径**（中文路径编译用的 `proj-<hash>` 目录联接会先解析到项目真实目录），用 .NET 删除 + `cmd rd` 兜底，并校验 `CMakeCache.txt` / `build.ninja` 确实已清掉。此前经目录联接递归删除会报“目录不是空的”或静默失败，留下旧缓存与旧 `build.ninja`，在“系统时钟被回拨、源文件时间在未来”的场景下 ninja 会反复重跑 CMake（`still dirty after 100 tries`），表现为编译卡死或失败
+  - 缓存清理确实失败时返回非零退出码并提示占用程序，`build.bat` 立即停止，不再带着旧缓存继续编译
+  - `scripts/gui.ps1` 不再用“UF2 修改时间 >= 开始编译时间”判定编译成功（时钟回拨时旧 UF2 的时间戳在“未来”，会被误判成刚生成并继续烧录旧固件），改为记录编译前的 UF2 时间戳、确认其被这次编译真正重写；启动编译进程后先缓存 `Handle`，稳定拿到退出码
+  - `scripts/prepare-ascii-env.ps1` 重建目录联接与 GCC 桥接时只删除联接本身（`Directory.Delete(link, false)`），绝不递归进目标目录；`find-bootsel.ps1`、`prepare-ascii-env.ps1` 统一为 CRLF
+
 ## 1.4.0
 
 - **固件稳定性**：

@@ -484,6 +484,10 @@ function Start-Build([bool]$thenFlash) {
     $script:flashDone = $false
     $script:logLineCount = 0
     $script:buildStart = Get-Date
+    # 记录编译前的 UF2 修改时间：系统时钟被回拨时，旧 UF2 的时间戳可能晚于 buildStart，
+    # 不能只看“时间戳 >= 开始时间”，必须确认 UF2 确实被这次编译重新写过
+    $script:uf2Before = $null
+    if (Test-Path $uf2Path) { $script:uf2Before = (Get-Item -LiteralPath $uf2Path).LastWriteTimeUtc }
     if (Test-Path $logPath) { Remove-Item $logPath -Force -ErrorAction SilentlyContinue }
 
     Log '开始编译（首次约 1~2 分钟）...'
@@ -491,6 +495,8 @@ function Start-Build([bool]$thenFlash) {
     if (Test-Path $errPath) { Remove-Item $errPath -Force -ErrorAction SilentlyContinue }
     # 用原生重定向，避免 cmd 引号被二次解析（曾经导致找不到 build.bat）
     $script:buildProc = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', "`"$buildBat`"" -WindowStyle Hidden -PassThru -RedirectStandardOutput $logPath -RedirectStandardError $errPath
+    # 先取一次 Handle 让 .NET 缓存进程句柄，否则进程退出后 ExitCode 有时会变成 $null
+    try { $null = $script:buildProc.Handle } catch { }
     $script:buildT.Start()
 }
 
@@ -532,11 +538,12 @@ $script:buildT.Add_Tick({
         try { $code = $script:buildProc.ExitCode } catch { }
         $script:buildProc = $null
 
-        # 退出码偶尔取不到，用「UF2 是不是刚生成」兜底判断
+        # 退出码偶尔取不到，用「UF2 是不是被这次编译重新写了」兜底判断
+        # 不能只比时间 >= buildStart：时钟回拨时旧 UF2 的时间戳会晚于现在，会被误判成新产物
         $fresh = $false
         if (Test-Path $uf2Path) {
-            $t = (Get-Item $uf2Path).LastWriteTime
-            $fresh = ($t -ge $script:buildStart.AddSeconds(-2))
+            $t = (Get-Item $uf2Path).LastWriteTimeUtc
+            $fresh = ($null -eq $script:uf2Before) -or ($t -ne $script:uf2Before)
         }
         $okBuild = ($code -eq 0) -or (($null -eq $code) -and $fresh)
 

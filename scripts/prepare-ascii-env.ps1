@@ -84,6 +84,14 @@ function New-DirJunction([string]$Link, [string]$Target) {
     if ($LASTEXITCODE -ne 0) { throw "创建目录联接失败：$Link -> $Target ($out)" }
 }
 
+function Remove-DirJunction([string]$Link) {
+    if (-not (Test-Path -LiteralPath $Link)) { return }
+    try {
+        $it = Get-Item -LiteralPath $Link -Force
+        if ($it.LinkType) { [System.IO.Directory]::Delete($Link, $false); return }   # 只删联接本身，不动目标目录
+    } catch { }
+    & cmd.exe /c "rmdir "$Link"" 2>$null | Out-Null
+}
 function Test-JunctionTarget([string]$Link, [string]$Target) {
     if (-not (Test-Path -LiteralPath $Link)) { return $false }
     try {
@@ -98,7 +106,7 @@ function Test-JunctionTarget([string]$Link, [string]$Target) {
 # 1) 项目纯英文访问路径
 if (-not (Test-JunctionTarget $projLink $Root)) {
     Write-Host '  中文路径：正在创建纯英文项目访问路径（目录联接，不复制文件）...'
-    if (Test-Path -LiteralPath $projLink) { Remove-Item -LiteralPath $projLink -Force -ErrorAction SilentlyContinue }
+    Remove-DirJunction $projLink
     New-DirJunction $projLink $Root
 }
 if (-not (Test-Path -LiteralPath (Join-Path $projLink 'tools\gcc\bin\arm-none-eabi-gcc.exe'))) {
@@ -116,7 +124,14 @@ if ($bridgeOk) {
 }
 if (-not $bridgeOk) {
     Write-Host '  中文路径：正在准备纯英文 GCC 桥接（仅复制约 105 MB 可执行文件）...'
-    if (Test-Path -LiteralPath $gccBridge) { Remove-Item -LiteralPath $gccBridge -Recurse -Force }
+    if (Test-Path -LiteralPath $gccBridge) {
+        # 桥接目录里除 bin 外都是指向 tools\gcc 的目录联接：只删联接本身，绝不递归进目标目录
+        foreach ($child in @(Get-ChildItem -LiteralPath $gccBridge -Force -ErrorAction SilentlyContinue)) {
+            if ($child.LinkType) { Remove-DirJunction $child.FullName }
+            else { try { [System.IO.Directory]::Delete($child.FullName, $true) } catch { } }
+        }
+        try { [System.IO.Directory]::Delete($gccBridge, $false) } catch { }
+    }
     New-Item -ItemType Directory -Path (Join-Path $gccBridge 'bin') -Force | Out-Null
     foreach ($f in (Get-ChildItem -LiteralPath $srcBin -File)) {
         Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $gccBridge ('bin\' + $f.Name)) -Force

@@ -55,7 +55,7 @@ core1 先写各字段、最后置 `ok=true`；core0 通过 `read_pad()` 镜像�
    `%LOCALAPPDATA%\XboxMacro（用户名含中文时为 %PUBLIC%\XboxMacro）` 建立项目目录联接（`proj-<hash>`）与 GCC 桥接（`gcc-bridge\<hash>`），
    输出 `PROJ_ROOT=` / `GCC_ROOT=`
 4. `scripts/gen_config.ps1`：生成 `macro_config.h`
-5. `scripts/check_cache.ps1`：缓存目录与当前 `PROJ_ROOT` 不一致（或路径含非 ASCII）时清理 `firmware\build`
+5. `scripts/check_cache.ps1`：缓存目录与当前 `PROJ_ROOT` 不一致（或路径含非 ASCII）、或检测到修改时间在未来的文件（系统时钟被回拨）时，按**真实路径**清理 `firmware\build` 并校验 `CMakeCache.txt` / `build.ninja` 已删除；清理失败返回非零退出码，`build.bat` 会停止并提示占用程序
 6. CMake + Ninja 编译（`-S %PROJ_ROOT%\firmware -B %PROJ_ROOT%\firmware\build`，
    `PICO_BOARD=pico2`、`PICO_PLATFORM=rp2350`、`PICO_TOOLCHAIN_PATH=%GCC_ROOT%`）
 7. `scripts/bin2uf2.ps1`：生成 `xbox_macro.uf2`
@@ -66,6 +66,7 @@ core1 先写各字段、最后置 `ok=true`；core0 通过 `read_pad()` 镜像�
 - **改宏逻辑**：只改 `macro.c` / `macro.h`，保持 `macro_process()` 签名与 32 位毫秒时基。
 - **改 USB 报告**：同时核对 `usb_descriptors.c` 的端点大小与 `xinput_device.c` 的 `XI_REPORT_LEN`，并重新验证 Windows xusb22 枚举。
 - **PowerShell 脚本**：必须保留 UTF-8 BOM（PowerShell 5.1 读取无 BOM 的中文脚本会乱码）与 CRLF。
+- **目录联接**：删除联接用 `[System.IO.Directory]::Delete($Link, $false)` 或 `rmdir`（只删联接本身）；不要对经联接访问的路径做递归删除或只用 `Remove-Item -Recurse`，会失败或误伤目标目录。构建缓存清理由 `check_cache.ps1` 解析真实路径后执行。
 - **路径相关**：CMake/Ninja 只通过 `PROJ_ROOT`（纯英文目录联接）访问项目；`GCC_ROOT` 指向纯英文 GCC 桥接。
   不要把中文绝对路径直接传给 `cmake`/`arm-none-eabi-gcc`/`objdump`/`objcopy`，否则 GNU binutils 会打不开文件。
 - **批处理**：必须保持 CRLF 与系统代码页兼容（中文提示用 `chcp 936` 或直接调用 PowerShell）。

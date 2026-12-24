@@ -179,7 +179,7 @@ XboxMacro/
 ```bat
 git init
 git add -A
-git commit -m "Xbox 宏盒子 1.4.0"
+git commit -m "Xbox 宏盒子 1.4.1"
 git remote add origin https://github.com/<你的用户名>/<仓库名>.git
 git push -u origin main
 ```

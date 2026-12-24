@@ -36,6 +36,10 @@ if errorlevel 1 exit /b 1
 
 rem 缓存里记录的是绝对路径，换电脑/换目录后必须先清掉，否则链接会报找不到 crt0.o
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\scripts\check_cache.ps1" -Root "%PROJ_ROOT%"
+if errorlevel 1 (
+    echo [X] 构建缓存清理失败，请关闭占用 firmware\build 的程序（界面窗口、编辑器、杀毒软件）后再试
+    exit /b 1
+)
 if not exist "%PROJ_ROOT%\firmware\build\CMakeCache.txt" (
     echo [2/4] CMake 配置 ...
     cmake -S "%PROJ_ROOT%\firmware" -B "%PROJ_ROOT%\firmware\build" -G Ninja ^
